@@ -1,0 +1,4055 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VICE DYNASTY: LEONIDA | 罪惡王朝：雷歐尼達</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800;900&family=Orbitron:wght@600;800;900&family=Pacifico&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #040308; font-family: 'Inter', sans-serif;
+    }
+    #game-canvas {
+      display: block; width: 100%; height: 100%; position: fixed; inset: 0; z-index: 1;
+    }
+    .font-gta { font-family: 'Anton', sans-serif; letter-spacing: 0.05em; }
+    .font-script { font-family: 'Pacifico', cursive; }
+    .font-hud { font-family: 'Orbitron', sans-serif; }
+
+    .vice-title-grad {
+      background: linear-gradient(180deg, #ffffff 0%, #fce7f3 44%, #f472b6 78%, #a855f7 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 6px 24px rgba(244, 114, 182, 0.35));
+    }
+    .glass-vice {
+      background: rgba(9, 8, 18, 0.86);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+    .star-on {
+      color: #ffffff;
+      filter: drop-shadow(0 0 6px #ffffff) drop-shadow(0 0 12px #ef4444);
+      animation: starAlert 0.42s infinite alternate;
+    }
+    .star-evading {
+      color: #cbd5e1;
+      animation: starEvade 0.55s infinite alternate;
+    }
+    @keyframes starAlert {
+      0% { color: #ef4444; transform: scale(1.05); }
+      100% { color: #38bdf8; transform: scale(1.16); }
+    }
+    @keyframes starEvade {
+      0% { opacity: 0.25; }
+      100% { opacity: 0.95; }
+    }
+    .crosshair {
+      width: 20px; height: 20px;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgba(244, 114, 182, 0.75);
+    }
+    .crosshair::after {
+      content: ''; position: absolute; top: 50%; left: 50%;
+      width: 3.5px; height: 3.5px; background: #f43f5e; border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+    .cine-bar {
+      position: fixed; left: 0; right: 0; height: 13vh;
+      background: #000000; z-index: 45;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .cine-top { top: 0; transform: translateY(-100%); }
+    .cine-bottom { bottom: 0; transform: translateY(100%); }
+    .cine-active .cine-top, .cine-active .cine-bottom { transform: translateY(0); }
+
+    @keyframes creditsScroll {
+      0% { transform: translateY(80vh); }
+      100% { transform: translateY(-148%); }
+    }
+    .credits-roll { animation: creditsScroll 36s linear forwards; }
+  </style>
+</head>
+<body>
+  <!-- Custom HTML5 <audio> Elements -->
+  <audio id="bgm_radio1" loop preload="auto" src=""></audio>
+  <audio id="bgm_radio2" loop preload="auto" src=""></audio>
+  <audio id="bgm_menu" loop preload="auto" src=""></audio>
+  <audio id="bgm_freeroam" loop preload="auto" src=""></audio>
+  <audio id="bgm_interior" loop preload="auto" src=""></audio>
+  <audio id="bgm_wanted" loop preload="auto" src=""></audio>
+  <audio id="bgm_credits" loop preload="auto" src=""></audio>
+
+  <input type="file" id="local-music-input" accept="audio/*" class="hidden" />
+  <canvas id="game-canvas"></canvas>
+
+  <!-- 1. ULTRA-CLEAN MINIMALIST TITLE-ONLY OPENING SCREEN -->
+  <div id="loading-screen" class="fixed inset-0 z-50 bg-[#040308]/95 backdrop-blur-md flex flex-col items-center justify-center p-6 transition-opacity duration-700">
+    <div class="w-full max-w-md flex flex-col items-center text-center space-y-8">
+      <div class="space-y-2.5">
+        <h1 class="font-gta text-5xl sm:text-7xl tracking-wider vice-title-grad leading-none">
+          VICE DYNASTY: LEONIDA
+        </h1>
+        <p class="text-base sm:text-lg font-bold tracking-[0.32em] text-slate-300 pt-1">
+          罪惡王朝：雷歐尼達
+        </p>
+      </div>
+
+      <div id="load-box" class="w-full max-w-xs space-y-1.5">
+        <div class="w-full h-1 bg-white/10 rounded-full overflow-hidden">
+          <div id="load-bar" class="h-full w-0 bg-gradient-to-r from-pink-500 to-cyan-400 transition-all duration-150"></div>
+        </div>
+        <div class="text-right font-hud text-[10px] text-slate-500">
+          <span id="load-pct">0%</span>
+        </div>
+      </div>
+
+      <button id="btn-enter-game" class="hidden px-12 py-3.5 rounded-full bg-white text-slate-950 font-extrabold text-xs sm:text-sm tracking-[0.26em] uppercase shadow-[0_0_30px_rgba(255,255,255,0.35)] hover:bg-pink-400 hover:text-slate-950 active:scale-95 transition cursor-pointer">
+        ENTER / 進入遊戲
+      </button>
+    </div>
+  </div>
+
+  <!-- Cinematic Letterbox Bars -->
+  <div id="cine-bars" class="pointer-events-none">
+    <div class="cine-bar cine-top"></div>
+    <div class="cine-bar cine-bottom"></div>
+  </div>
+
+  <!-- Center Crosshair -->
+  <div id="crosshair" class="hidden fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none crosshair"></div>
+
+  <!-- Top-Left Utility & Music Controls -->
+  <div id="top-bar" class="hidden fixed top-3 left-3 z-30 flex flex-wrap items-center gap-1.5 sm:gap-2">
+    <button id="btn-pause-menu" class="glass-vice px-3 py-1.5 rounded-full text-xs font-extrabold text-amber-300 border border-amber-400/40 flex items-center gap-1.5 hover:bg-amber-500/20 active:scale-95 transition">
+      <span>⏸️</span>
+      <span>暫停 / 作弊 [ESC]</span>
+    </button>
+    <button id="btn-audio" class="glass-vice px-3 py-1.5 rounded-full text-xs font-bold text-white flex items-center gap-1.5 hover:border-pink-400 active:scale-95 transition">
+      <span id="audio-icon">🔊</span>
+      <span class="hidden sm:inline">音效/音樂</span>
+    </button>
+    <button id="btn-radio-switch" class="glass-vice px-2.5 py-1.5 rounded-full text-xs font-bold text-pink-300 hover:text-white active:scale-95 transition">
+      📻 <span id="radio-label">電台曲目 1</span> [R]
+    </button>
+    <button id="btn-upload-song" class="glass-vice px-2.5 py-1.5 rounded-full text-xs font-bold text-emerald-300 hover:text-white active:scale-95 transition">
+      🎵 載入音樂
+    </button>
+    <button id="btn-time" class="glass-vice px-2.5 py-1.5 rounded-full text-xs font-bold text-amber-300 hover:text-white active:scale-95 transition">
+      🌇 <span id="time-label">夕陽黃昏</span> [T]
+    </button>
+    <button id="btn-worldmap" class="glass-vice px-2.5 py-1.5 rounded-full text-xs font-bold text-cyan-300 hover:text-white active:scale-95 transition">
+      🗺️ 5200m地圖 [M]
+    </button>
+    <button id="btn-swap-char" class="glass-vice px-2.5 py-1.5 rounded-full text-xs font-bold text-purple-300 hover:text-white active:scale-95 transition">
+      🔄 <span id="char-badge">LUCIA</span> [C]
+    </button>
+  </div>
+
+  <!-- IN-GAME HUD LAYER -->
+  <div id="hud-layer" class="hidden fixed inset-0 z-20 pointer-events-none">
+    <div class="fixed top-3 right-3 sm:top-4 sm:right-5 flex flex-col items-end gap-1.5">
+      <div class="glass-vice px-3.5 py-1 rounded-full flex items-center gap-2 border border-white/15">
+        <span id="hud-clock" class="font-hud text-xs font-bold text-amber-300">18:27</span>
+        <span class="text-white/30">|</span>
+        <span id="hud-location" class="text-xs font-extrabold tracking-wider text-cyan-200">海濱霓虹大道 OCEAN DRIVE</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="evasion-badge" class="hidden px-2.5 py-0.5 rounded-full bg-rose-600/90 text-white font-extrabold text-[10px] tracking-wider animate-pulse">
+          逃出紅圈消星中...
+        </span>
+        <div id="wanted-stars" class="flex items-center gap-1 text-xl sm:text-2xl bg-black/60 px-3 py-0.5 rounded-full border border-white/10">
+          <span data-s="1" class="text-white/20">★</span>
+          <span data-s="2" class="text-white/20">★</span>
+          <span data-s="3" class="text-white/20">★</span>
+          <span data-s="4" class="text-white/20">★</span>
+          <span data-s="5" class="text-white/20">★</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="godmode-badge" class="hidden px-2.5 py-0.5 rounded-full bg-purple-500 text-white font-black text-[10px] tracking-wider shadow-lg">⚡ 超能力啟動</span>
+        <span id="freeroam-badge" class="hidden px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px] tracking-wider shadow-lg">👑 自由模式</span>
+        <div class="font-hud text-2xl sm:text-4xl font-black text-emerald-400 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
+          $<span id="hud-cash">6,500</span>
+        </div>
+      </div>
+
+      <div class="glass-vice px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs font-bold text-white">
+        <span id="hud-weapon-icon" class="text-base">🔫</span>
+        <div>
+          <div id="hud-weapon-name" class="text-amber-300 font-extrabold">9mm 戰術手槍 [2]</div>
+          <div class="text-[10px] text-slate-300">[1]拳頭 [2]手槍 [3]MP5衝鋒槍 [4]戰鬥霰彈槍</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Story Mission Tracker -->
+    <div id="mission-tracker" class="fixed top-14 sm:top-4 left-1/2 -translate-x-1/2 w-[92%] max-w-md pointer-events-auto">
+      <div class="glass-vice px-4 py-2 rounded-2xl border border-amber-400/40 shadow-lg">
+        <div class="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider">
+          <span id="mission-chapter" class="text-amber-400">第一章 • 霓虹下的密約</span>
+          <span id="mission-dist" class="font-hud text-cyan-300">距離目標 34m</span>
+        </div>
+        <div id="mission-objective" class="text-xs sm:text-sm font-bold text-white mt-0.5">
+          前往「罪惡之夜夜總會」與傑森會合，取回卡特爾黑名單
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-feed" class="fixed top-32 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 w-full max-w-md px-4"></div>
+
+    <!-- Context Action Prompt -->
+    <div id="action-prompt" class="hidden fixed bottom-36 sm:bottom-24 left-1/2 -translate-x-1/2 pointer-events-auto">
+      <button id="btn-context-action" class="glass-vice px-5 py-2.5 rounded-full border-2 border-cyan-400 text-white font-extrabold text-xs sm:text-sm shadow-[0_0_25px_rgba(34,211,238,0.5)] flex items-center gap-2">
+        <span class="px-2 py-0.5 rounded bg-cyan-400 text-slate-950 font-hud font-black">E</span>
+        <span id="prompt-text">進入建築物</span>
+      </button>
+    </div>
+
+    <!-- Circular Radar & Vitals -->
+    <div class="fixed bottom-4 left-4 sm:bottom-5 sm:left-5 flex flex-col items-center gap-2">
+      <div class="relative w-36 h-36 sm:w-44 sm:h-44 rounded-full p-1 bg-gradient-to-tr from-slate-700 via-slate-400 to-slate-800 shadow-[0_0_30px_rgba(0,0,0,0.9)]">
+        <canvas id="radar-canvas" width="180" height="180" class="w-full h-full rounded-full bg-[#111622] block"></canvas>
+        <div class="absolute top-1.5 left-1/2 -translate-x-1/2 px-1.5 py-0.2 bg-black/80 rounded text-[9px] font-black text-white">北</div>
+      </div>
+      <div class="w-36 sm:w-44 grid grid-cols-2 gap-1.5 bg-black/80 p-1.5 rounded-lg border border-white/15">
+        <div class="h-2.5 bg-emerald-950 rounded overflow-hidden">
+          <div id="bar-hp" class="h-full bg-emerald-400 w-full transition-all duration-150"></div>
+        </div>
+        <div class="h-2.5 bg-sky-950 rounded overflow-hidden">
+          <div id="bar-armor" class="h-full bg-sky-400 w-3/5 transition-all duration-150"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vehicle & Aircraft Speedometer / Altimeter -->
+    <div id="vehicle-hud" class="hidden fixed bottom-4 right-4 sm:bottom-5 sm:right-5 glass-vice px-4 py-3 rounded-2xl text-right min-w-[235px]">
+      <div id="veh-name" class="text-[11px] font-extrabold text-pink-300 uppercase">Banshee Jester R</div>
+      <div id="veh-radio-now" class="text-[11px] font-bold text-cyan-300 mt-0.5">📻 電台曲目 1 (Vice FM)</div>
+      <div class="flex items-baseline justify-end gap-2 mt-1">
+        <span id="veh-speed" class="font-hud text-3xl sm:text-4xl font-black text-white">0</span>
+        <span class="font-hud text-xs font-bold text-cyan-300">KM/H</span>
+        <span id="veh-alt-wrap" class="hidden font-hud text-sm font-black text-amber-300 ml-1">| 高度 <span id="veh-alt">0</span>M</span>
+      </div>
+      <div id="veh-ctrl-hint" class="text-[10px] text-slate-300 mt-1 font-bold">[R] 電台兩首歌 • [SHIFT] 渦輪 • [F] 下車</div>
+    </div>
+
+    <!-- Auto-Fading On-Foot Controls Guide -->
+    <div id="onfoot-hint" class="hidden sm:block fixed bottom-5 right-5 glass-vice px-3.5 py-2.5 rounded-2xl text-[11px] text-slate-300 space-y-1 transition-opacity duration-1000">
+      <div class="font-extrabold text-white">🎮 雷歐尼達操作指南</div>
+      <div><kbd class="px-1.5 py-0.5 bg-white/15 rounded text-white">按住右鍵</kbd> 旋轉視角 (走路朝視角方向) • <kbd class="px-1.5 py-0.5 bg-white/15 rounded text-white">左鍵</kbd> 射擊</div>
+      <div><kbd class="px-1.5 py-0.5 bg-white/15 rounded text-white">E</kbd> 進出建築 • <kbd class="px-1.5 py-0.5 bg-white/15 rounded text-white">F</kbd> 駕駛車/飛機 • <kbd class="px-1.5 py-0.5 bg-white/15 rounded text-white">C</kbd> GTA5高空切換角色</div>
+      <div><kbd class="px-1.5 py-0.5 bg-white/15 rounded text-white">M</kbd> 5200m互動地圖 • <kbd class="px-1.5 py-0.5 bg-white/15 rounded text-white">ESC</kbd> 暫停/作弊/存檔</div>
+    </div>
+
+    <!-- Mobile Controls -->
+    <div class="pointer-events-auto fixed bottom-44 left-3 right-3 flex justify-between items-end md:hidden">
+      <div class="grid grid-cols-3 gap-1 w-32 h-32">
+        <div></div>
+        <button data-tkey="up" class="t-btn glass-vice rounded-xl text-white font-black text-lg active:bg-pink-500/40">▲</button>
+        <div></div>
+        <button data-tkey="left" class="t-btn glass-vice rounded-xl text-white font-black text-lg active:bg-pink-500/40">◀</button>
+        <button data-tkey="down" class="t-btn glass-vice rounded-xl text-white font-black text-lg active:bg-pink-500/40">▼</button>
+        <button data-tkey="right" class="t-btn glass-vice rounded-xl text-white font-black text-lg active:bg-pink-500/40">▶</button>
+      </div>
+      <div class="flex flex-col gap-2">
+        <button id="t-shoot" class="px-4 py-3 rounded-2xl bg-rose-600/85 border border-rose-300 text-white font-black text-xs shadow-lg">🔫 射擊</button>
+        <div class="flex gap-2">
+          <button id="t-car" class="px-3.5 py-3 rounded-2xl bg-amber-500/85 border border-amber-200 text-slate-950 font-black text-xs">🚗 載具</button>
+          <button id="t-interact" class="px-3.5 py-3 rounded-2xl bg-cyan-400/90 border border-white text-slate-950 font-black text-xs">🚪 互動</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ESC PAUSE, CHEATS, SUPERPOWERS, SAVE/LOAD & UNSTUCK MODAL -->
+  <div id="pause-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/82 backdrop-blur-md">
+    <div class="w-full max-w-2xl glass-vice rounded-3xl p-6 border border-amber-400/45 max-h-[92vh] overflow-y-auto space-y-5">
+      <div class="flex items-center justify-between pb-3 border-b border-white/15">
+        <div>
+          <div class="text-[11px] font-extrabold text-amber-400 uppercase tracking-widest">GAME PAUSED • CHEATS & SAVE SYSTEM</div>
+          <h2 class="font-gta text-3xl text-white tracking-wide">⏸️ 暫停選單 / 作弊超能力 / 存檔</h2>
+        </div>
+        <button id="btn-resume-game" class="px-5 py-2 rounded-full bg-white text-slate-950 font-black text-xs hover:bg-pink-400 transition">
+          繼續遊戲 [ESC] ▶
+        </button>
+      </div>
+
+      <!-- Cheat Code Input -->
+      <div class="p-4 rounded-2xl bg-white/5 border border-pink-400/35 space-y-2.5">
+        <div class="font-extrabold text-pink-300 text-sm">⌨️ 輸入作弊碼 (Cheat Codes)</div>
+        <div class="flex gap-2">
+          <input id="cheat-input" type="text" placeholder="輸入作弊碼例如: HESOYAM / SUPERMAN / SPAWNCAR / FLYJET" class="flex-1 px-4 py-2.5 rounded-xl bg-black/70 border border-white/20 text-white font-hud text-xs uppercase focus:outline-none focus:border-pink-400" />
+          <button id="btn-apply-cheat" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-amber-400 text-slate-950 font-black text-xs hover:scale-105 transition">
+            啟用代碼
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-[11px] text-slate-300 pt-1">
+          <span class="px-2 py-0.5 rounded bg-white/10 font-hud text-amber-300">HESOYAM</span> 滿血滿甲+$25萬 •
+          <span class="px-2 py-0.5 rounded bg-white/10 font-hud text-cyan-300">SUPERMAN</span> 全超能力 •
+          <span class="px-2 py-0.5 rounded bg-white/10 font-hud text-pink-300">SPAWNCAR</span> 召喚超跑 •
+          <span class="px-2 py-0.5 rounded bg-white/10 font-hud text-sky-300">FLYJET</span> 召喚戰機 •
+          <span class="px-2 py-0.5 rounded bg-white/10 font-hud text-emerald-300">LAWYERUP</span> 消星
+        </div>
+      </div>
+
+      <!-- Superpowers Toggles -->
+      <div class="space-y-2">
+        <div class="font-extrabold text-cyan-300 text-sm">⚡ 超能力一鍵開關 (Superpowers)</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <button id="btn-cheat-god" onclick="toggleCheatFlag('godMode')" class="p-3 rounded-2xl bg-white/5 border border-white/15 text-left hover:border-purple-400 transition">
+            <div class="font-black text-white">🛡️ 上帝無敵</div>
+            <div id="lbl-godMode" class="text-[10px] text-slate-400 mt-0.5">目前：關閉</div>
+          </button>
+          <button id="btn-cheat-speed" onclick="toggleCheatFlag('superSpeed')" class="p-3 rounded-2xl bg-white/5 border border-white/15 text-left hover:border-cyan-400 transition">
+            <div class="font-black text-white">⚡ 閃電疾速 & 飛躍</div>
+            <div id="lbl-superSpeed" class="text-[10px] text-slate-400 mt-0.5">目前：關閉</div>
+          </button>
+          <button id="btn-cheat-punch" onclick="toggleCheatFlag('onePunch')" class="p-3 rounded-2xl bg-white/5 border border-white/15 text-left hover:border-rose-400 transition">
+            <div class="font-black text-white">💥 一擊必殺震盪</div>
+            <div id="lbl-onePunch" class="text-[10px] text-slate-400 mt-0.5">目前：關閉</div>
+          </button>
+          <button id="btn-cheat-car" onclick="toggleCheatFlag('superCar')" class="p-3 rounded-2xl bg-white/5 border border-white/15 text-left hover:border-amber-400 transition">
+            <div class="font-black text-white">🚀 超跑 420KM</div>
+            <div id="lbl-superCar" class="text-[10px] text-slate-400 mt-0.5">目前：關閉</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Vehicle & Aircraft Spawner -->
+      <div class="space-y-2">
+        <div class="font-extrabold text-amber-300 text-sm">🏎️✈️ 立即召喚豪車 / 戰機 (生成於前方並可正常駕駛上下)</div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+          <button onclick="spawnCheatVehicle('#facc15', 'Pegassi Zentorno 黃金超跑', false, 78)" class="p-3 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 font-extrabold hover:bg-amber-500/35 transition">
+            👑 召喚黃金 Zentorno
+          </button>
+          <button onclick="spawnCheatVehicle('#ec4899', 'Grotti X80 霓虹粉超跑', false, 82)" class="p-3 rounded-xl bg-pink-500/20 border border-pink-400/40 text-pink-200 font-extrabold hover:bg-pink-500/35 transition">
+            💖 召喚霓虹粉 X80
+          </button>
+          <button onclick="spawnCheatVehicle('#06b6d4', 'Truffade Chiron 電光藍', false, 80)" class="p-3 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-extrabold hover:bg-cyan-500/35 transition">
+            💎 召喚電光藍 Chiron
+          </button>
+          <button onclick="spawnCheatVehicle('#0f172a', 'VCPD 特勤攔截警跑', true, 76)" class="p-3 rounded-xl bg-blue-500/20 border border-blue-400/40 text-blue-200 font-extrabold hover:bg-blue-500/35 transition">
+            🚓 召喚暗夜特勤警跑
+          </button>
+          <button onclick="spawnCheatAircraft('JET')" class="p-3 rounded-xl bg-sky-500/25 border border-sky-400/50 text-sky-200 font-extrabold hover:bg-sky-500/40 transition">
+            ✈️ 召喚 F-99 雷歐尼達戰機
+          </button>
+          <button onclick="spawnCheatAircraft('LUXURY')" class="p-3 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-extrabold hover:bg-emerald-500/35 transition">
+            🛩️ 召喚灣流私人商務噴射機
+          </button>
+        </div>
+      </div>
+
+      <!-- Save / Load System & Unstuck -->
+      <div class="p-4 rounded-2xl bg-white/5 border border-emerald-400/35 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="font-extrabold text-emerald-300 text-sm">💾 遊戲進度存檔 & 救援系統</div>
+          <span id="save-slot-status" class="text-[11px] text-slate-400">目前尚未手動存檔</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="saveGameProgress()" class="px-4 py-2.5 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs hover:bg-emerald-300 transition">
+            💾 儲存目前進度
+          </button>
+          <button onclick="loadGameProgress()" class="px-4 py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs hover:bg-cyan-300 transition">
+            📂 讀取上次存檔
+          </button>
+          <button onclick="unstuckPlayer()" class="px-4 py-2.5 rounded-xl bg-rose-500 text-white font-black text-xs hover:bg-rose-400 transition">
+            🆘 脫離卡死 (傳送回安全路面)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CINEMATIC CUTSCENE OVERLAY -->
+  <div id="cutscene-overlay" class="hidden fixed inset-0 z-50 pointer-events-none flex flex-col justify-between">
+    <div class="h-[13vh] flex items-center justify-between px-6 pointer-events-auto">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+        <span id="cine-chapter-tag" class="font-hud text-xs sm:text-sm font-black tracking-widest text-amber-400 uppercase">CHAPTER I</span>
+      </div>
+      <button id="btn-skip-cutscene" class="px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/30 text-white text-xs font-bold border border-white/25 transition">
+        跳過過場動畫 [SPACE] ⏭
+      </button>
+    </div>
+
+    <div class="h-[13vh] flex flex-col items-center justify-center px-4 text-center pointer-events-auto">
+      <div id="cine-speaker" class="font-hud text-xs sm:text-sm font-black text-pink-400 tracking-wider uppercase mb-1">LUCIA CAMINOS</div>
+      <p id="cine-subtitle" class="text-sm sm:text-lg md:text-xl font-bold text-white max-w-3xl drop-shadow-[0_2px_8px_rgba(0,0,0,1)]">
+        「如果自由需要代價，就由我來替你付清……」
+      </p>
+      <button id="btn-cine-next" class="mt-1 text-[11px] text-cyan-300 hover:text-white font-extrabold underline">
+        點擊繼續對話 ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- GRAND ROLLING CREDITS OVERLAY (震撼工作人員名單) -->
+  <div id="credits-overlay" class="hidden fixed inset-0 z-50 bg-black/94 backdrop-blur-md overflow-hidden flex flex-col items-center justify-center">
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(244,114,182,0.22)_0%,rgba(0,0,0,0.97)_75%)] pointer-events-none"></div>
+
+    <div id="credits-roller" class="relative z-10 w-full max-w-3xl px-6 text-center space-y-12 py-12">
+      <div class="space-y-2">
+        <div class="text-xs sm:text-sm font-hud tracking-[0.35em] text-amber-400 uppercase">THE PRICE OF LEONIDA — FINALE</div>
+        <h1 class="font-gta text-5xl sm:text-7xl vice-title-grad">VICE DYNASTY</h1>
+        <p class="font-script text-2xl sm:text-4xl text-pink-400">Leonida — 罪惡王朝</p>
+      </div>
+
+      <p class="text-sm sm:text-base text-slate-300 italic max-w-xl mx-auto">
+        「黎明降臨在罪惡海岸，有些靈魂化作海風，只為換取所愛之人迎向陽光的自由。」
+      </p>
+
+      <div class="space-y-8 text-white">
+        <div class="p-6 rounded-3xl bg-white/5 border border-pink-500/40 shadow-[0_0_45px_rgba(244,114,182,0.28)]">
+          <div class="text-xs font-hud tracking-widest text-pink-400 uppercase mb-1">DIRECTED, PRODUCED & WRITTEN BY</div>
+          <div class="text-xs text-slate-300 font-bold mb-1">總導演 / 遊戲製作 / 劇本統籌</div>
+          <div class="text-3xl sm:text-5xl font-black text-white tracking-wide">沈昱呈 <span class="text-amber-300 font-hud text-2xl sm:text-3xl">(Eric)</span></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 text-center">
+          <div class="p-5 rounded-2xl bg-white/5 border border-amber-400/35">
+            <div class="text-xs font-hud tracking-widest text-amber-400 uppercase mb-1">STUDIO PRODUCTION</div>
+            <div class="text-xs text-slate-300 font-bold mb-1">工作室出品</div>
+            <div class="text-2xl sm:text-3xl font-black text-white">rgzoz Editing Studio</div>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-white/5 border border-cyan-400/35">
+            <div class="text-xs font-hud tracking-widest text-cyan-400 uppercase mb-1">CO-PRODUCER & SPECIAL COLLABORATOR</div>
+            <div class="text-xs text-slate-300 font-bold mb-1">聯合製作 / 特別協力製作</div>
+            <div class="text-2xl sm:text-3xl font-black text-white">陳定緯</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 text-center">
+          <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+            <div class="text-[11px] font-hud text-amber-300 uppercase">3D WORLD & CHARACTER ARCHITECTURE</div>
+            <div class="text-xs text-slate-400 mt-0.5">開放世界與次世代建築設計</div>
+            <div class="text-xl font-black text-white mt-1">沈昱呈 (Eric)</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+            <div class="text-[11px] font-hud text-pink-300 uppercase">GAMEPLAY & QUALITY ASSURANCE</div>
+            <div class="text-xs text-slate-400 mt-0.5">開放世界系統測試與劇情協力</div>
+            <div class="text-xl font-black text-white mt-1">陳定緯</div>
+          </div>
+        </div>
+
+        <div class="pt-6 border-t border-white/15">
+          <div class="font-gta text-2xl sm:text-3xl text-amber-300 tracking-wider">THANK YOU FOR PLAYING</div>
+          <div class="text-xs text-slate-400 mt-1">© 2026 rgzoz Editing Studio • All Rights Reserved.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-20">
+      <button id="btn-open-postcredits" class="px-8 py-3.5 rounded-full bg-white text-slate-950 font-extrabold text-xs sm:text-sm tracking-widest uppercase shadow-[0_0_30px_rgba(255,255,255,0.45)] hover:bg-pink-400 transition">
+        跳過名單 / 選擇後續模式 ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- POST-CREDITS CHOICE MODAL -->
+  <div id="postcredits-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="w-full max-w-lg glass-vice rounded-3xl p-7 text-center border border-pink-400/40 space-y-6">
+      <div class="space-y-1">
+        <div class="font-hud text-xs tracking-widest text-amber-400 uppercase">STORY COMPLETED</div>
+        <h2 class="font-gta text-3xl sm:text-4xl text-white">罪惡代價 • 終章已完結</h2>
+        <p class="text-xs sm:text-sm text-slate-300 pt-1">
+          你已見證雷歐尼達的傳奇終局。現在你可以選擇進入無限制「自由模式」，或重新體驗完整劇情。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+        <button id="btn-choice-freeroam" class="p-4 rounded-2xl bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 font-black text-sm shadow-lg hover:scale-105 transition">
+          👑 進入自由模式<br/>
+          <span class="text-[11px] font-bold opacity-85">獲得 $10,000,000 與全武器解鎖</span>
+        </button>
+        <button id="btn-choice-replay" class="p-4 rounded-2xl bg-white/10 border border-white/25 text-white font-black text-sm hover:bg-white/20 transition">
+          🔄 重新體驗劇情<br/>
+          <span class="text-[11px] font-normal text-slate-300">從第一章重新開始</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL-SCREEN 5200M INTERACTIVE GPS WORLD MAP OVERLAY [M] -->
+  <div id="worldmap-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/84 backdrop-blur-md">
+    <div class="w-full max-w-5xl glass-vice rounded-3xl p-5 border border-cyan-400/40 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-white/15">
+        <div>
+          <div class="text-[11px] font-extrabold text-cyan-400 uppercase tracking-widest">LEONIDA INTERACTIVE GPS • CLICK ANYWHERE TO SET WAYPOINT</div>
+          <h2 class="font-gta text-2xl sm:text-3xl text-white">🗺️ 雷歐尼達 5200m × 5200m 實景全圖 & GPS 導航標點</h2>
+        </div>
+        <button id="btn-close-worldmap" class="w-10 h-10 rounded-full bg-white/10 hover:bg-rose-500 text-white font-black">✕</button>
+      </div>
+
+      <div class="mt-4 flex flex-col lg:flex-row gap-5 items-start">
+        <div class="relative w-full max-w-[490px] mx-auto">
+          <canvas id="fullmap-canvas" width="520" height="520" class="w-full aspect-square rounded-2xl bg-[#09121e] border-2 border-cyan-500/40 shadow-[0_0_30px_rgba(6,182,212,0.25)] cursor-crosshair"></canvas>
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+            <span>👆 點擊地圖任意處插旗導航（小地圖會出現紫色路線）</span>
+            <span id="map-cursor-coords" class="font-hud text-cyan-300">X: 0m, Z: 0m</span>
+          </div>
+        </div>
+
+        <div class="w-full lg:w-80 space-y-3 text-xs">
+          <div class="p-3.5 rounded-2xl bg-white/5 border border-purple-400/40 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-purple-300">📍 目前 GPS 導航標點</span>
+              <button id="btn-clear-waypoint" class="text-[10px] px-2 py-0.5 rounded bg-white/10 hover:bg-rose-500/60 text-white">清除標點</button>
+            </div>
+            <div id="waypoint-status" class="text-slate-200 font-bold">尚未設定標點（點擊地圖或下方地標）</div>
+            <button id="btn-tp-waypoint" class="hidden w-full py-2 rounded-xl bg-gradient-to-r from-purple-500 to-cyan-400 text-slate-950 font-black text-xs shadow-lg hover:scale-[1.02] transition">
+              ⚡ 快速傳送至標點位置
+            </button>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-white/5 border border-white/15 space-y-1.5">
+            <div class="font-extrabold text-white text-sm mb-1">🏛️ 核心地標與機場（點擊設為標點）</div>
+            <div id="landmark-list" class="grid grid-cols-1 gap-1.5 max-h-56 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-black/50 border border-white/10 space-y-1 text-[11px] text-slate-300">
+            <div class="font-bold text-white mb-1">圖例說明</div>
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-white inline-block"></span> 玩家當前位置</div>
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> 主線劇情任務目標</div>
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-purple-400 inline-block"></span> 自訂 GPS 導航標點</div>
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-500/70 border border-rose-400 inline-block"></span> 警方紅圈搜索範圍</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BUILDING INTERACTIVE MODAL -->
+  <div id="modal-overlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/78 backdrop-blur-md">
+    <div class="w-full max-w-3xl glass-vice rounded-3xl p-5 sm:p-7 border border-pink-400/40 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-white/15">
+        <div>
+          <div id="modal-subtitle" class="text-[11px] font-extrabold text-pink-400 uppercase tracking-widest">STARLIGHT PALACE CASINO</div>
+          <h2 id="modal-title" class="font-gta text-2xl sm:text-4xl text-white tracking-wide">星光皇宮大賭場</h2>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="text-right">
+            <div class="text-[10px] text-slate-400 font-bold">持有現金</div>
+            <div class="font-hud text-lg sm:text-xl font-black text-emerald-400">$<span id="modal-cash">6,500</span></div>
+          </div>
+          <button id="btn-close-modal" class="w-10 h-10 rounded-full bg-white/10 hover:bg-rose-500/80 text-white font-black text-lg transition">✕</button>
+        </div>
+      </div>
+      <div id="modal-body" class="mt-5"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 【自訂音樂放置區】保留您設定的 music/*.mp3 路徑，所有曲目切換皆具備平滑淡入淡出
+    // =========================================================================
+    const CUSTOM_MUSIC_SLOTS = {
+      radioSong1: 'music/0.mp3', // 車內電台第 1 首歌 (按 R 鍵切換)
+      radioSong2: 'music/C.mp3', // 車內電台第 2 首歌 (按 R 鍵切換)
+      menu: 'music/start.mp3',   // 開頭標題畫面音樂
+      freeroam: 'music/W.mp3',   // 徒步探索城市音樂
+      interior: 'music/R.mp3',   // 建築物室內背景音樂
+      wanted: 'music/move.mp3',  // 警匪追逐與逃離紅圈緊張音樂
+      credits: 'music/end.mp3'   // 主角犧牲結局與工作人員名單音樂
+    };
+
+    // --------------------------------------------------------------------------
+    // 1. GAME STATE & WEAPONS
+    // --------------------------------------------------------------------------
+    const WEAPONS = [
+      { id: 0, key: '1', name: '徒手格鬥 [1]', icon: '👊', damage: 28, cooldown: 0.35, price: 0, owned: true },
+      { id: 1, key: '2', name: '9mm 戰術手槍 [2]', icon: '🔫', damage: 45, cooldown: 0.24, price: 400, owned: true },
+      { id: 2, key: '3', name: 'MP5 戰術衝鋒槍 [3]', icon: '🔥', damage: 30, cooldown: 0.095, price: 1800, owned: false },
+      { id: 3, key: '4', name: '戰鬥霰彈槍 [4]', icon: '💥', damage: 120, cooldown: 0.65, price: 3200, owned: false }
+    ];
+
+    const ENV_THEMES = {
+      sunset: {
+        label: '夕陽黃昏', clock: '18:27',
+        skyTop: 0x352854, skyMid: 0xd97757, skyHorizon: 0xffb36b,
+        fog: 0xc97b63, sun: 0xff9e5e, sunInt: 1.95, hemiSky: 0xffb88c, hemiGround: 0x262235, isRain: false
+      },
+      night: {
+        label: '罪惡霓虹夜', clock: '23:45',
+        skyTop: 0x050210, skyMid: 0x150932, skyHorizon: 0x3b1254,
+        fog: 0x100724, sun: 0x6b8cff, sunInt: 0.85, hemiSky: 0x5b3e96, hemiGround: 0x090512, isRain: false
+      },
+      noon: {
+        label: '晴朗正午', clock: '13:15',
+        skyTop: 0x0284c7, skyMid: 0x38bdf8, skyHorizon: 0xbae6fd,
+        fog: 0x93c5fd, sun: 0xfffbeb, sunInt: 2.2, hemiSky: 0xe0f2fe, hemiGround: 0x3f3f46, isRain: false
+      },
+      rain: {
+        label: '邁阿密暴雨夜', clock: '01:40',
+        skyTop: 0x090d16, skyMid: 0x1e293b, skyHorizon: 0x334155,
+        fog: 0x1e293b, sun: 0x94a3b8, sunInt: 0.72, hemiSky: 0x64748b, hemiGround: 0x0f172a, isRain: true
+      }
+    };
+
+    const state = {
+      started: false,
+      paused: false,
+      inCutscene: false,
+      inCredits: false,
+      freeRoamUnlocked: false,
+      hero: 'lucia',
+      charSwitchAnim: null,
+      charStates: {
+        lucia: { pos: new THREE.Vector3(-4.2, 0.14, 34), yaw: Math.PI },
+        jason: { pos: new THREE.Vector3(64.0, 0.14, -38), yaw: 0 }
+      },
+      env: 'sunset',
+      locationMode: 'EXTERIOR',
+      currentBuildingMeta: null,
+      cash: 6500,
+      hp: 100,
+      armor: 60,
+
+      wanted: 0,
+      searchZone: null,
+
+      weaponIdx: 1,
+      shootCooldown: 0,
+      radioTrack: 1,
+
+      pos: new THREE.Vector3(-4.2, 0.14, 34),
+      vy: 0,
+      yaw: Math.PI,
+      walkCycle: 0,
+      footstepTimer: 0,
+
+      camYaw: 0,
+      camPitch: 0.24,
+      camDist: 5.5,
+      isDraggingCam: false,
+      lastMouseX: 0,
+      lastMouseY: 0,
+
+      inVehicle: null,
+      mapWaypoint: null,
+      savedSnapshot: null,
+
+      chapter: 1,
+      casinoWonOnce: false,
+      storyChoice: 'DEFIANT',
+      bankHeistStep: 0,
+      bankHeistProgress: 0,
+
+      cheats: {
+        godMode: false,
+        superSpeed: false,
+        onePunch: false,
+        superCar: false
+      },
+
+      keys: { up: false, down: false, left: false, right: false, shift: false, space: false, pitchUp: false, pitchDown: false }
+    };
+
+    // --------------------------------------------------------------------------
+    // 2. AUDIO ENGINE (SMOOTH CROSSFADE FADE-IN/OUT + 2-SONG RADIO + SFX)
+    // --------------------------------------------------------------------------
+    class ViceRadioAndSFXEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.master = null;
+        this.musicGain = null;
+        this.engineOsc = null;
+        this.engineGain = null;
+        this.sirenOsc = null;
+        this.sirenGain = null;
+        this.synthTimer = 0;
+        this.synthStep = 0;
+
+        this.targetMusicVolume = 0.58;
+        this.fadeDuration = 1.15;
+
+        this.audioEls = {
+          radioSong1: document.getElementById('bgm_radio1'),
+          radioSong2: document.getElementById('bgm_radio2'),
+          menu: document.getElementById('bgm_menu'),
+          freeroam: document.getElementById('bgm_freeroam'),
+          interior: document.getElementById('bgm_interior'),
+          wanted: document.getElementById('bgm_wanted'),
+          credits: document.getElementById('bgm_credits')
+        };
+        this.activeSlot = null;
+
+        Object.keys(this.audioEls).forEach((k) => {
+          const el = this.audioEls[k];
+          if (CUSTOM_MUSIC_SLOTS[k]) el.src = CUSTOM_MUSIC_SLOTS[k];
+          el.volume = 0;
+        });
+      }
+
+      init() {
+        if (this.ctx) {
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          return;
+        }
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.30;
+        this.master.connect(this.ctx.destination);
+
+        this.musicGain = this.ctx.createGain();
+        this.musicGain.gain.value = 0.001;
+        this.musicGain.connect(this.master);
+
+        this.engineGain = this.ctx.createGain();
+        this.engineGain.gain.value = 0;
+        this.engineOsc = this.ctx.createOscillator();
+        this.engineOsc.type = 'sawtooth';
+        this.engineOsc.frequency.value = 48;
+        const filt = this.ctx.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.value = 230;
+        this.engineOsc.connect(filt);
+        filt.connect(this.engineGain);
+        this.engineGain.connect(this.master);
+        this.engineOsc.start();
+
+        this.sirenGain = this.ctx.createGain();
+        this.sirenGain.gain.value = 0;
+        this.sirenOsc = this.ctx.createOscillator();
+        this.sirenOsc.type = 'sine';
+        this.sirenOsc.frequency.value = 740;
+        this.sirenOsc.connect(this.sirenGain);
+        this.sirenGain.connect(this.master);
+        this.sirenOsc.start();
+      }
+
+      setCustomTrackUrl(slotName, url) {
+        CUSTOM_MUSIC_SLOTS[slotName] = url;
+        if (this.audioEls[slotName]) {
+          this.audioEls[slotName].src = url;
+          if (this.activeSlot === slotName && !this.muted) {
+            this.audioEls[slotName].play().catch(() => {});
+          }
+        }
+      }
+
+      syncMusicSlot(desiredSlot) {
+        if (this.activeSlot === desiredSlot) return;
+        this.activeSlot = desiredSlot;
+        Object.keys(this.audioEls).forEach((k) => {
+          const el = this.audioEls[k];
+          if (k === desiredSlot && CUSTOM_MUSIC_SLOTS[k] && !this.muted) {
+            el.play().catch(() => {});
+          }
+        });
+      }
+
+      toggleMute() {
+        this.init();
+        this.muted = !this.muted;
+        if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.30, this.ctx.currentTime, 0.08);
+        if (this.muted) {
+          Object.keys(this.audioEls).forEach((k) => {
+            this.audioEls[k].volume = 0;
+            this.audioEls[k].pause();
+          });
+        } else if (this.activeSlot && CUSTOM_MUSIC_SLOTS[this.activeSlot]) {
+          this.audioEls[this.activeSlot].play().catch(() => {});
+        }
+        return !this.muted;
+      }
+
+      playTone(freq, dur, type = 'triangle', vol = 0.12) {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(vol, now);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        osc.connect(g);
+        g.connect(this.musicGain);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+
+      playImpact(heavy = false) {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(heavy ? 125 : 175, now);
+        osc.frequency.exponentialRampToValueAtTime(28, now + (heavy ? 0.32 : 0.18));
+        g.gain.setValueAtTime(heavy ? 0.36 : 0.22, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.34 : 0.2));
+        osc.connect(g);
+        g.connect(this.master);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      }
+
+      update(dt, speedKmh, inVehicle, wanted) {
+        let desired = 'freeroam';
+        if (!state.started) desired = 'menu';
+        else if (state.inCredits) desired = 'credits';
+        else if (inVehicle) desired = state.radioTrack === 1 ? 'radioSong1' : 'radioSong2';
+        else if (wanted > 0) desired = 'wanted';
+        else if (state.locationMode !== 'EXTERIOR') desired = 'interior';
+
+        this.syncMusicSlot(desired);
+
+        const stepRate = dt / this.fadeDuration;
+        Object.keys(this.audioEls).forEach((k) => {
+          const el = this.audioEls[k];
+          const shouldPlay = !this.muted && k === desired && Boolean(CUSTOM_MUSIC_SLOTS[k]);
+          const targetVol = shouldPlay ? this.targetMusicVolume : 0;
+
+          if (shouldPlay && el.paused) el.play().catch(() => {});
+
+          if (Math.abs(el.volume - targetVol) > 0.002) {
+            if (el.volume < targetVol) el.volume = Math.min(targetVol, el.volume + stepRate * this.targetMusicVolume);
+            else el.volume = Math.max(0, el.volume - stepRate * this.targetMusicVolume);
+          } else {
+            el.volume = targetVol;
+          }
+
+          if (!shouldPlay && el.volume <= 0.003 && !el.paused) el.pause();
+        });
+
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+
+        const hasExternalFile = Boolean(CUSTOM_MUSIC_SLOTS[desired]);
+        const targetSynthGain = hasExternalFile ? 0.025 : 0.22;
+        this.musicGain.gain.setTargetAtTime(targetSynthGain, now, 0.35);
+
+        if (state.started) {
+          this.synthTimer += dt;
+          const isTrack2 = state.radioTrack === 2;
+          const stepDur = wanted > 0 ? 0.17 : (isTrack2 ? 0.26 : 0.22);
+          if (this.synthTimer >= stepDur) {
+            this.synthTimer = 0;
+            const scale1 = [130.81, 164.81, 196.0, 246.94, 293.66, 329.63];
+            const scale2 = [146.83, 174.61, 220.0, 261.63, 329.63, 392.0];
+            const scale = wanted > 0 ? [110, 130.81, 146.83, 164.81, 196] : (isTrack2 ? scale2 : scale1);
+            const bass = isTrack2 ? [73.42, 73.42, 87.31, 110.0] : [65.41, 65.41, 82.41, 98.0];
+            this.playTone(bass[this.synthStep % bass.length], stepDur * 0.9, 'sawtooth', 0.10);
+            if (this.synthStep % 2 === 0) {
+              const note = scale[(this.synthStep * 3) % scale.length];
+              this.playTone(note, stepDur * 1.4, isTrack2 ? 'sine' : 'triangle', 0.085);
+            }
+            this.synthStep++;
+          }
+        }
+
+        if (inVehicle) {
+          this.engineGain.gain.setTargetAtTime(0.11, now, 0.08);
+          this.engineOsc.frequency.setTargetAtTime(46 + Math.abs(speedKmh) * 0.85, now, 0.05);
+        } else {
+          this.engineGain.gain.setTargetAtTime(0, now, 0.08);
+        }
+
+        if (wanted > 0 && state.started && !state.inCredits) {
+          this.sirenGain.gain.setTargetAtTime(0.045, now, 0.1);
+          this.sirenOsc.frequency.setTargetAtTime(750 + Math.sin(now * 8) * 200, now, 0.04);
+        } else {
+          this.sirenGain.gain.setTargetAtTime(0, now, 0.1);
+        }
+      }
+
+      playFootstep() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(92 + Math.random() * 18, now);
+        osc.frequency.exponentialRampToValueAtTime(34, now + 0.05);
+        g.gain.setValueAtTime(0.045, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+        osc.connect(g);
+        g.connect(this.master);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      }
+
+      playShot(weaponId = 1) {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        const startF = weaponId === 3 ? 200 : 390;
+        const dur = weaponId === 3 ? 0.22 : 0.11;
+        osc.frequency.setValueAtTime(startF, now);
+        osc.frequency.exponentialRampToValueAtTime(34, now + dur);
+        g.gain.setValueAtTime(0.28, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.02);
+        osc.connect(g);
+        g.connect(this.master);
+        osc.start(now);
+        osc.stop(now + dur + 0.03);
+      }
+
+      playChime(high = true) {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(high ? 587.33 : 246.94, now);
+        osc.frequency.setValueAtTime(high ? 880 : 185.0, now + 0.09);
+        g.gain.setValueAtTime(0.2, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(g);
+        g.connect(this.master);
+        osc.start(now);
+        osc.stop(now + 0.29);
+      }
+    }
+
+    const sfx = new ViceRadioAndSFXEngine();
+
+    // --------------------------------------------------------------------------
+    // 3. THREE.JS NEXT-GEN RENDERER, PMREM REFLECTIONS & STRICT Y-LAYERS
+    // --------------------------------------------------------------------------
+    const Y_GROUND = 0.00;
+    const Y_ROAD = 0.04;
+    const Y_MARKING = 0.065;
+    const Y_SIDEWALK = 0.14;
+    const Y_FOUNDATION = 0.16;
+    const Y_PORTAL = 0.18;
+    const Y_INTERIOR_FLOOR = 0.25;
+
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      logarithmicDepthBuffer: true
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+
+    const pmremGen = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x2a1b3d);
+    const envLight1 = new THREE.PointLight(0xff77aa, 5, 100);
+    envLight1.position.set(15, 20, 15);
+    envScene.add(envLight1);
+    const envLight2 = new THREE.PointLight(0x38bdf8, 5, 100);
+    envLight2.position.set(-15, 15, -15);
+    envScene.add(envLight2);
+    const envRT = pmremGen.fromScene(envScene);
+
+    const scene = new THREE.Scene();
+    scene.environment = envRT.texture;
+    scene.fog = new THREE.FogExp2(0xc97b63, 0.0014);
+
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.35, 3000);
+
+    const skyUniforms = {
+      topColor: { value: new THREE.Color(0x352854) },
+      midColor: { value: new THREE.Color(0xd97757) },
+      bottomColor: { value: new THREE.Color(0xffb36b) }
+    };
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(2600, 32, 20),
+      new THREE.ShaderMaterial({
+        uniforms: skyUniforms,
+        side: THREE.BackSide,
+        depthWrite: false,
+        vertexShader: `
+          varying vec3 vWorldPosition;
+          void main() {
+            vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+            vWorldPosition = worldPosition.xyz;
+            gl_Position = projectionMatrix * viewMatrix * worldPosition;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 topColor;
+          uniform vec3 midColor;
+          uniform vec3 bottomColor;
+          varying vec3 vWorldPosition;
+          void main() {
+            float h = normalize(vWorldPosition).y;
+            vec3 col = mix(bottomColor, midColor, smoothstep(-0.04, 0.22, h));
+            col = mix(col, topColor, smoothstep(0.22, 0.72, h));
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      })
+    );
+    scene.add(skyDome);
+
+    const hemiLight = new THREE.HemisphereLight(0xffb88c, 0x262235, 0.94);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xff9e5e, 1.95);
+    sunLight.position.set(160, 210, 120);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 650;
+    const dShadow = 140;
+    sunLight.shadow.camera.left = -dShadow;
+    sunLight.shadow.camera.right = dShadow;
+    sunLight.shadow.camera.top = dShadow;
+    sunLight.shadow.camera.bottom = -dShadow;
+    sunLight.shadow.bias = -0.0004;
+    scene.add(sunLight);
+    scene.add(sunLight.target);
+
+    // Rain Particles
+    const rainCount = 2600;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPositions = new Float32Array(rainCount * 3);
+    for (let i = 0; i < rainCount; i++) {
+      rainPositions[i * 3] = (Math.random() - 0.5) * 140;
+      rainPositions[i * 3 + 1] = Math.random() * 55;
+      rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 140;
+    }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+    const rainSystem = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xcbd5e1, size: 0.24, transparent: true, opacity: 0.55 }));
+    rainSystem.visible = false;
+    scene.add(rainSystem);
+
+    function createAsphaltTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#222630';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 16000; i++) {
+        const v = 26 + Math.floor(Math.random() * 24);
+        ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(96, 96);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    function createSidewalkTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#525866';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = '#3a3f4b';
+      ctx.lineWidth = 3;
+      for (let x = 0; x <= 256; x += 64) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, x); ctx.lineTo(256, x); ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(16, 16);
+      return tex;
+    }
+
+    function createBuildingFacadeTexture(baseHex, litHex, accentHex) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 256, 512);
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      for (let x = 0; x < 256; x += 32) ctx.fillRect(x, 0, 3, 512);
+      for (let y = 18; y < 480; y += 34) {
+        for (let x = 12; x < 236; x += 38) {
+          const r = Math.random();
+          ctx.fillStyle = r > 0.35 ? litHex : (r > 0.15 ? '#1e293b' : accentHex);
+          ctx.fillRect(x, y, 22, 20);
+        }
+      }
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(10, 468, 236, 36);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createMarbleFloorTexture(baseHex = '#111827', veinHex = '#fbbf24') {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.strokeStyle = veinHex;
+      ctx.globalAlpha = 0.24;
+      for (let i = 0; i < 20; i++) {
+        ctx.lineWidth = 1 + Math.random() * 2;
+        ctx.beginPath();
+        let x = Math.random() * 512, y = 0;
+        ctx.moveTo(x, y);
+        while (y < 512) {
+          y += 32;
+          x += (Math.random() - 0.5) * 44;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 0.35;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      for (let g = 0; g <= 512; g += 128) {
+        ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, 512); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(512, g); ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 4);
+      return tex;
+    }
+
+    const asphaltTex = createAsphaltTexture();
+    const sidewalkTex = createSidewalkTexture();
+    const marbleGoldTex = createMarbleFloorTexture('#111827', '#fbbf24');
+    const marbleWhiteTex = createMarbleFloorTexture('#e2e8f0', '#94a3b8');
+    const woodFloorTex = createMarbleFloorTexture('#3e2723', '#8d6e63');
+
+    // --------------------------------------------------------------------------
+    // 4. ULTRA-DETAILED ANATOMICAL 3D HUMAN BUILDER
+    // --------------------------------------------------------------------------
+    function createDetailedHuman(opts = {}) {
+      const {
+        skinColor = 0xd99b78,
+        hairColor = 0x241511,
+        topColor = 0xe11d48,
+        bottomColor = 0x1d4ed8,
+        shoeColor = 0xf8fafc,
+        isFemale = false,
+        hasPonytail = false,
+        isCop = false,
+        hasSunglasses = false,
+        scale = 1.0
+      } = opts;
+
+      const root = new THREE.Group();
+      const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.48, metalness: 0.04 });
+      const topMat = new THREE.MeshStandardMaterial({ color: isCop ? 0x1e3a8a : topColor, roughness: 0.62 });
+      const bottomMat = new THREE.MeshStandardMaterial({ color: isCop ? 0x0f172a : bottomColor, roughness: 0.70 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: shoeColor, roughness: 0.42 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.76 });
+
+      const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.162, 0.146, 0.16, 18), bottomMat);
+      pelvis.position.y = 0.92;
+      pelvis.scale.set(isFemale ? 1.08 : 1.0, 1, 0.76);
+      pelvis.castShadow = true;
+      root.add(pelvis);
+
+      const torsoPts = isFemale
+        ? [
+            new THREE.Vector2(0.01, 0.0),
+            new THREE.Vector2(0.142, 0.02),
+            new THREE.Vector2(0.122, 0.16),
+            new THREE.Vector2(0.168, 0.34),
+            new THREE.Vector2(0.176, 0.46),
+            new THREE.Vector2(0.075, 0.52),
+            new THREE.Vector2(0.01, 0.53)
+          ]
+        : [
+            new THREE.Vector2(0.01, 0.0),
+            new THREE.Vector2(0.152, 0.02),
+            new THREE.Vector2(0.146, 0.18),
+            new THREE.Vector2(0.194, 0.38),
+            new THREE.Vector2(0.205, 0.49),
+            new THREE.Vector2(0.08, 0.55),
+            new THREE.Vector2(0.01, 0.56)
+          ];
+      const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoPts, 20), topMat);
+      torso.position.y = 0.96;
+      torso.scale.set(1.0, 1.0, 0.68);
+      torso.castShadow = true;
+      root.add(torso);
+
+      if (isCop) {
+        const vest = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.208, 0.168, 0.38, 18),
+          new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.55 })
+        );
+        vest.position.y = 1.24;
+        vest.scale.set(1.02, 1, 0.72);
+        root.add(vest);
+      }
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.50, 0);
+
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.062, 0.11, 16), skinMat);
+      neck.position.y = 0.03;
+      headGroup.add(neck);
+
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.112, 22, 22), skinMat);
+      skull.position.y = 0.145;
+      skull.scale.set(0.90, 1.08, 0.98);
+      skull.castShadow = true;
+      headGroup.add(skull);
+
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.042, 8), skinMat);
+      nose.rotation.x = Math.PI * 0.42;
+      nose.position.set(0, 0.14, 0.112);
+      headGroup.add(nose);
+
+      const lips = new THREE.Mesh(
+        new THREE.BoxGeometry(0.038, 0.012, 0.014),
+        new THREE.MeshStandardMaterial({ color: isFemale ? 0xbe185d : 0x9a5b52, roughness: 0.4 })
+      );
+      lips.position.set(0, 0.104, 0.104);
+      headGroup.add(lips);
+
+      const browMat = new THREE.MeshStandardMaterial({ color: hairColor });
+      const browL = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.007, 0.01), browMat);
+      browL.position.set(-0.036, 0.174, 0.103);
+      const browR = browL.clone();
+      browR.position.x = 0.036;
+      headGroup.add(browL, browR);
+
+      if (hasSunglasses) {
+        const shadesMat = new THREE.MeshStandardMaterial({ color: 0x09090b, metalness: 0.85, roughness: 0.15 });
+        const shades = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.034, 0.03), shadesMat);
+        shades.position.set(0, 0.158, 0.102);
+        headGroup.add(shades);
+      } else {
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.2 });
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.013, 10, 10), eyeMat);
+        eyeL.position.set(-0.036, 0.158, 0.101);
+        const eyeR = eyeL.clone();
+        eyeR.position.x = 0.036;
+        headGroup.add(eyeL, eyeR);
+      }
+
+      if (isCop) {
+        const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.112, 0.065, 16), topMat);
+        capCrown.position.y = 0.235;
+        const capVisor = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.012, 16, 1, false, -Math.PI / 2, Math.PI), new THREE.MeshStandardMaterial({ color: 0x050505 }));
+        capVisor.position.set(0, 0.205, 0.05);
+        headGroup.add(capCrown, capVisor);
+      } else {
+        const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.118, 20, 20, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+        hairCap.position.set(0, 0.152, -0.008);
+        hairCap.scale.set(0.94, 1.06, 1.02);
+        headGroup.add(hairCap);
+
+        if (hasPonytail) {
+          const pony = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.26, 12), hairMat);
+          pony.position.set(0, 0.08, -0.135);
+          pony.rotation.x = 0.38;
+          headGroup.add(pony);
+        }
+      }
+      root.add(headGroup);
+
+      function buildArm(side) {
+        const shoulderX = side * (isFemale ? 0.19 : 0.215);
+        const pivot = new THREE.Group();
+        pivot.position.set(shoulderX, 1.41, 0);
+
+        const shoulderJoint = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 12), topMat);
+        pivot.add(shoulderJoint);
+
+        const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.26, 14), topMat);
+        upperArm.position.y = -0.13;
+        upperArm.castShadow = true;
+        pivot.add(upperArm);
+
+        const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.031, 0.25, 14), skinMat);
+        forearm.position.set(0, -0.37, 0.02);
+        forearm.rotation.x = -0.14;
+        forearm.castShadow = true;
+        pivot.add(forearm);
+
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), skinMat);
+        hand.position.set(0, -0.50, 0.04);
+        pivot.add(hand);
+
+        return pivot;
+      }
+
+      function buildLeg(side) {
+        const hipX = side * 0.095;
+        const pivot = new THREE.Group();
+        pivot.position.set(hipX, 0.88, 0);
+
+        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.056, 0.42, 14), bottomMat);
+        thigh.position.y = -0.21;
+        thigh.castShadow = true;
+        pivot.add(thigh);
+
+        const knee = new THREE.Mesh(new THREE.SphereGeometry(0.054, 12, 12), isFemale ? skinMat : bottomMat);
+        knee.position.y = -0.42;
+        pivot.add(knee);
+
+        const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.039, 0.40, 14), isFemale ? skinMat : bottomMat);
+        shin.position.y = -0.62;
+        shin.castShadow = true;
+        pivot.add(shin);
+
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.062, 0.19), shoeMat);
+        foot.position.set(0, -0.84, 0.038);
+        foot.castShadow = true;
+        pivot.add(foot);
+
+        return pivot;
+      }
+
+      const leftArm = buildArm(-1);
+      const rightArm = buildArm(1);
+      const leftLeg = buildLeg(-1);
+      const rightLeg = buildLeg(1);
+      root.add(leftArm, rightArm, leftLeg, rightLeg);
+
+      root.scale.setScalar(scale);
+      root.userData = { leftArm, rightArm, leftLeg, rightLeg, headGroup, torso };
+      return root;
+    }
+
+    function animateHuman(rig, cycle, speedNorm) {
+      const { leftArm, rightArm, leftLeg, rightLeg, headGroup } = rig.userData;
+      const swing = Math.sin(cycle) * 0.68 * speedNorm;
+      leftLeg.rotation.x = swing;
+      rightLeg.rotation.x = -swing;
+      leftArm.rotation.x = -swing * 0.78;
+      rightArm.rotation.x = swing * 0.78;
+      headGroup.position.y = 1.50 + Math.abs(Math.cos(cycle)) * 0.018 * speedNorm;
+    }
+
+    const heroGroup = new THREE.Group();
+    const luciaRig = createDetailedHuman({
+      skinColor: 0xd69672,
+      hairColor: 0x26140e,
+      topColor: 0xe11d48,
+      bottomColor: 0x1e40af,
+      shoeColor: 0xffffff,
+      isFemale: true,
+      hasPonytail: true,
+      scale: 1.03
+    });
+    const jasonRig = createDetailedHuman({
+      skinColor: 0xe0ac8b,
+      hairColor: 0x3b2718,
+      topColor: 0x0f766e,
+      bottomColor: 0x334155,
+      shoeColor: 0x111827,
+      isFemale: false,
+      hasSunglasses: true,
+      scale: 1.08
+    });
+    jasonRig.visible = false;
+    heroGroup.add(luciaRig, jasonRig);
+    heroGroup.position.copy(state.pos);
+    scene.add(heroGroup);
+
+    function getActiveHeroRig() {
+      return state.hero === 'lucia' ? luciaRig : jasonRig;
+    }
+
+    // --------------------------------------------------------------------------
+    // 5. 5200M SEAMLESS METROPOLIS + SKYSCRAPERS, SPECIAL LANDMARKS & AIRPORT
+    // --------------------------------------------------------------------------
+    const exteriorGroup = new THREE.Group();
+    scene.add(exteriorGroup);
+
+    const baseTerrain = new THREE.Mesh(
+      new THREE.PlaneGeometry(5800, 5800),
+      new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.9 })
+    );
+    baseTerrain.rotation.x = -Math.PI / 2;
+    baseTerrain.position.y = Y_GROUND;
+    baseTerrain.receiveShadow = true;
+    exteriorGroup.add(baseTerrain);
+
+    const roadDeck = new THREE.Mesh(
+      new THREE.PlaneGeometry(5200, 5200),
+      new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.56, metalness: 0.14 })
+    );
+    roadDeck.rotation.x = -Math.PI / 2;
+    roadDeck.position.y = Y_ROAD;
+    roadDeck.receiveShadow = true;
+    exteriorGroup.add(roadDeck);
+
+    const INTERIOR_ARCHETYPES = [
+      { id: 'CASINO', name: '星光皇宮大賭場 (Starlight Casino)', subtitle: 'HIGH-STAKES VIP CASINO', accent: 0xf43f5e, floor: 'marbleGold' },
+      { id: 'CLUB', name: '罪惡之夜夜總會 (Vice Nights Club)', subtitle: 'VIP NIGHTLIFE & LOUNGE', accent: 0xd946ef, floor: 'marbleGold' },
+      { id: 'AMMU', name: '武裝國度軍火庫 (Ammu-Nation Armory)', subtitle: 'TACTICAL WEAPONS & ARMOR', accent: 0xf59e0b, floor: 'marbleWhite' },
+      { id: 'GARAGE', name: '霓虹超跑改車廠 (Neon Customs Garage)', subtitle: 'STAGE-3 PERFORMANCE TUNING', accent: 0x06b6d4, floor: 'marbleWhite' },
+      { id: 'MART', name: '24/7 街角便利商店 (24/7 Supermart)', subtitle: 'CONVENIENCE & QUICK CASH', accent: 0x10b981, floor: 'marbleWhite' },
+      { id: 'HOTEL', name: '海景精品飯店大廳 (Oceanfront Grand Hotel)', subtitle: 'LUXURY RESORT & VIP CONTRACTS', accent: 0x38bdf8, floor: 'marbleGold' },
+      { id: 'BANK', name: '雷歐尼達中央銀行 (Leonida Central Bank)', subtitle: 'FEDERAL RESERVE VAULT', accent: 0xfacc15, floor: 'marbleGold' },
+      { id: 'SAFEHOUSE', name: '海景頂層安全屋 (Ocean View Penthouse)', subtitle: 'PRIVATE RESIDENCE & WARDROBE', accent: 0xa855f7, floor: 'wood' },
+      { id: 'CAFE', name: '哈瓦那精品咖啡館 (Havana Espresso Bistro)', subtitle: 'ARTISAN COFFEE & INTEL', accent: 0xf97316, floor: 'wood' },
+      { id: 'OFFICE', name: '摩天金融總部大廳 (Leonida Financial Tower)', subtitle: 'EXECUTIVE CORPORATE SUITE', accent: 0x60a5fa, floor: 'marbleWhite' }
+    ];
+
+    const allEnterableDoors = [];
+    const LANDMARK_OVERRIDES = {
+      '0,0': { archetype: INTERIOR_ARCHETYPES[1], name: '罪惡之夜夜總會 (Vice Nights Club)', isLandmark: true, specialType: 'NEON_DOME' },
+      '3,2': { archetype: INTERIOR_ARCHETYPES[0], name: '星光皇宮大賭場 (Starlight Casino)', isLandmark: true, specialType: 'PALACE_SPIRE' },
+      '-3,-2': { archetype: INTERIOR_ARCHETYPES[3], name: '霓虹超跑改車廠 (Neon Customs)', isLandmark: true, specialType: 'CYBER_HANGAR' },
+      '0,-4': { archetype: INTERIOR_ARCHETYPES[2], name: '武裝國度軍火庫 (Ammu-Nation)', isLandmark: true, specialType: 'FORTRESS' },
+      '-4,4': { archetype: INTERIOR_ARCHETYPES[6], name: '雷歐尼達中央銀行 (Leonida Bank)', isLandmark: true, specialType: 'BANK_TOWER' },
+      '2,-2': { archetype: INTERIOR_ARCHETYPES[9], name: '雷歐尼達帝國摩天塔 (Empire Spire)', isLandmark: true, specialType: 'SUPERTALL' },
+      '-2,2': { archetype: INTERIOR_ARCHETYPES[5], name: '海濱雙子星酒店 (Ocean Twin Towers)', isLandmark: true, specialType: 'TWIN_TOWER' }
+    };
+
+    const facadeMats = [
+      new THREE.MeshStandardMaterial({ map: createBuildingFacadeTexture('#1e293b', '#fef08a', '#ec4899'), roughness: 0.35, metalness: 0.45 }),
+      new THREE.MeshStandardMaterial({ map: createBuildingFacadeTexture('#27272a', '#fde047', '#06b6d4'), roughness: 0.35, metalness: 0.45 }),
+      new THREE.MeshStandardMaterial({ map: createBuildingFacadeTexture('#312e81', '#fed7aa', '#f43f5e'), roughness: 0.32, metalness: 0.50 }),
+      new THREE.MeshStandardMaterial({ map: createBuildingFacadeTexture('#3f2e3e', '#fef9c3', '#a855f7'), roughness: 0.38, metalness: 0.40 }),
+      new THREE.MeshStandardMaterial({ map: createBuildingFacadeTexture('#164e63', '#bae6fd', '#fbbf24'), roughness: 0.30, metalness: 0.55 })
+    ];
+
+    const sidewalkMat = new THREE.MeshStandardMaterial({ map: sidewalkTex, roughness: 0.82 });
+    const yellowLineMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+
+    const BLOCK_PITCH = 68;
+    const SIDEWALK_SIZE = 50;
+    const GRID_MIN = -37;
+    const GRID_MAX = 38;
+    const totalBlocks = (GRID_MAX - GRID_MIN + 1) * (GRID_MAX - GRID_MIN + 1);
+
+    function isAirportZone(gx, gz) {
+      return gx >= -9 && gx <= -4 && gz >= -13 && gz <= -6;
+    }
+
+    const sidewalkInst = new THREE.InstancedMesh(new THREE.BoxGeometry(SIDEWALK_SIZE, 0.14, SIDEWALK_SIZE), sidewalkMat, totalBlocks);
+    sidewalkInst.receiveShadow = true;
+    const yellowCenterInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.28, BLOCK_PITCH), yellowLineMat, totalBlocks * 2);
+    const trunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.32, 3.8, 8), new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.9 }), totalBlocks * 2);
+    const canopyInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.15, 1), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.72 }), totalBlocks * 2);
+    const lampPoleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.13, 7.2, 8), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 }), totalBlocks * 2);
+    const lampBulbInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }), totalBlocks * 2);
+    const outerBuildingInst = new THREE.InstancedMesh(new THREE.BoxGeometry(38, 34, 38), facadeMats[0], totalBlocks);
+
+    const dummy = new THREE.Object3D();
+    let swIdx = 0, yelIdx = 0, treeIdx = 0, lampIdx = 0, outerBIdx = 0;
+
+    const portalPool = [];
+    for (let i = 0; i < 36; i++) {
+      const pGroup = new THREE.Group();
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(1.15, 1.55, 28),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = Y_PORTAL;
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.1, 3.4, 20, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+      );
+      beam.position.y = 1.75;
+      pGroup.add(ring, beam);
+      pGroup.visible = false;
+      exteriorGroup.add(pGroup);
+      portalPool.push({ group: pGroup, ring, beam });
+    }
+
+    for (let gx = GRID_MIN; gx <= GRID_MAX; gx++) {
+      for (let gz = GRID_MIN; gz <= GRID_MAX; gz++) {
+        if (isAirportZone(gx, gz)) continue;
+
+        const cx = gx * BLOCK_PITCH;
+        const cz = gz * BLOCK_PITCH;
+
+        dummy.position.set(cx, 0.07, cz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        sidewalkInst.setMatrixAt(swIdx++, dummy.matrix);
+
+        dummy.position.set(cx + BLOCK_PITCH * 0.5, Y_MARKING, cz);
+        dummy.rotation.set(-Math.PI / 2, 0, 0);
+        yellowCenterInst.setMatrixAt(yelIdx++, dummy.matrix);
+
+        dummy.position.set(cx, Y_MARKING, cz + BLOCK_PITCH * 0.5);
+        dummy.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+        yellowCenterInst.setMatrixAt(yelIdx++, dummy.matrix);
+
+        const corners = [[cx - 22.5, cz - 22.5], [cx + 22.5, cz + 22.5]];
+        corners.forEach(([tx, tz], ci) => {
+          dummy.position.set(tx, 1.9, tz);
+          dummy.rotation.set(0, 0, 0);
+          trunkInst.setMatrixAt(treeIdx, dummy.matrix);
+          dummy.position.set(tx, 4.4, tz);
+          canopyInst.setMatrixAt(treeIdx++, dummy.matrix);
+
+          const lx = tx + (ci === 0 ? 4.5 : -4.5);
+          dummy.position.set(lx, 3.6, tz);
+          lampPoleInst.setMatrixAt(lampIdx, dummy.matrix);
+          dummy.position.set(lx, 7.2, tz);
+          lampBulbInst.setMatrixAt(lampIdx++, dummy.matrix);
+        });
+
+        const hash = Math.abs(gx * 73856093 ^ gz * 19349663);
+        const override = LANDMARK_OVERRIDES[`${gx},${gz}`];
+        const archetype = override ? override.archetype : INTERIOR_ARCHETYPES[hash % INTERIOR_ARCHETYPES.length];
+        const bName = override ? override.name : `${archetype.name.split(' ')[0]} #${Math.abs(gx * 100 + gz)}`;
+        const distFromCore = Math.hypot(cx, cz);
+        const isSupertall = (override && (override.specialType === 'SUPERTALL' || override.specialType === 'BANK_TOWER' || override.specialType === 'TWIN_TOWER')) || (distFromCore < 420 && hash % 6 === 0);
+        const baseH = isSupertall
+          ? (118 + (hash % 68))
+          : (distFromCore < 550 ? (34 + (hash % 54)) : (22 + (hash % 36)));
+        const bw = 38, bd = 38;
+
+        if (distFromCore < 880) {
+          const bMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, baseH, bd), facadeMats[hash % facadeMats.length]);
+          bMesh.position.set(cx, Y_FOUNDATION + baseH * 0.5, cz);
+          bMesh.castShadow = distFromCore < 280;
+          bMesh.receiveShadow = true;
+          exteriorGroup.add(bMesh);
+
+          // Skyscraper Tiered Crown, Helipad & Spire Architecture
+          if (isSupertall) {
+            const upperTierH = 26;
+            const upperTier = new THREE.Mesh(
+              new THREE.BoxGeometry(bw * 0.66, upperTierH, bd * 0.66),
+              facadeMats[(hash + 1) % facadeMats.length]
+            );
+            upperTier.position.set(cx, Y_FOUNDATION + baseH + upperTierH * 0.5, cz);
+            exteriorGroup.add(upperTier);
+
+            const spire = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.25, 1.4, 24, 12),
+              new THREE.MeshBasicMaterial({ color: archetype.accent })
+            );
+            spire.position.set(cx, Y_FOUNDATION + baseH + upperTierH + 12, cz);
+            const beacon = new THREE.Mesh(
+              new THREE.SphereGeometry(0.85, 8, 8),
+              new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+            );
+            beacon.position.set(cx, Y_FOUNDATION + baseH + upperTierH + 24, cz);
+            exteriorGroup.add(spire, beacon);
+          }
+
+          // Special Signature Landmark Rooftops
+          if (override && override.specialType === 'NEON_DOME') {
+            const dome = new THREE.Mesh(
+              new THREE.SphereGeometry(15, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5),
+              new THREE.MeshStandardMaterial({ color: 0xd946ef, metalness: 0.85, roughness: 0.15, emissive: 0x701a75, emissiveIntensity: 0.6 })
+            );
+            dome.position.set(cx, Y_FOUNDATION + baseH, cz);
+            exteriorGroup.add(dome);
+          } else if (override && override.specialType === 'PALACE_SPIRE') {
+            const pyramid = new THREE.Mesh(
+              new THREE.ConeGeometry(22, 26, 4),
+              new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.9, roughness: 0.18 })
+            );
+            pyramid.rotation.y = Math.PI / 4;
+            pyramid.position.set(cx, Y_FOUNDATION + baseH + 13, cz);
+            exteriorGroup.add(pyramid);
+          } else if (override && override.specialType === 'TWIN_TOWER') {
+            const skybridge = new THREE.Mesh(
+              new THREE.BoxGeometry(14, 5, 12),
+              new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.8, roughness: 0.2 })
+            );
+            skybridge.position.set(cx, Y_FOUNDATION + baseH * 0.72, cz);
+            exteriorGroup.add(skybridge);
+          }
+
+          const roofTrim = new THREE.Mesh(
+            new THREE.BoxGeometry(bw + 0.6, 0.8, bd + 0.6),
+            new THREE.MeshBasicMaterial({ color: archetype.accent })
+          );
+          roofTrim.position.set(cx, Y_FOUNDATION + baseH, cz);
+          exteriorGroup.add(roofTrim);
+
+          const awning = new THREE.Mesh(
+            new THREE.BoxGeometry(10, 0.5, 2.4),
+            new THREE.MeshBasicMaterial({ color: archetype.accent })
+          );
+          awning.position.set(cx, 3.8, cz + bd * 0.5 + 1.0);
+          exteriorGroup.add(awning);
+        } else {
+          dummy.position.set(cx, Y_FOUNDATION + baseH * 0.5, cz);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(1, baseH / 34, 1);
+          dummy.updateMatrix();
+          outerBuildingInst.setMatrixAt(outerBIdx++, dummy.matrix);
+        }
+
+        allEnterableDoors.push({
+          id: `BLD_${gx}_${gz}`,
+          archetypeId: archetype.id,
+          name: bName,
+          subtitle: archetype.subtitle,
+          doorX: cx,
+          doorZ: cz + bd * 0.5 + 2.6,
+          accent: archetype.accent,
+          floorStyle: archetype.floor,
+          isLandmark: Boolean(override && override.isLandmark)
+        });
+      }
+    }
+    sidewalkInst.count = swIdx;
+    yellowCenterInst.count = yelIdx;
+    trunkInst.count = treeIdx;
+    canopyInst.count = treeIdx;
+    lampPoleInst.count = lampIdx;
+    lampBulbInst.count = lampIdx;
+    outerBuildingInst.count = outerBIdx;
+    exteriorGroup.add(sidewalkInst, yellowCenterInst, trunkInst, canopyInst, lampPoleInst, lampBulbInst, outerBuildingInst);
+
+    // --------------------------------------------------------------------------
+    // LEONIDA INTERNATIONAL AIRPORT (LIA) — RUNWAY, TOWER, HANGARS
+    // --------------------------------------------------------------------------
+    const AIRPORT_CENTER = { x: -450, z: -640 };
+    function buildLeonidaAirport() {
+      const apGroup = new THREE.Group();
+
+      const tarmac = new THREE.Mesh(
+        new THREE.PlaneGeometry(390, 520),
+        new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.72 })
+      );
+      tarmac.rotation.x = -Math.PI / 2;
+      tarmac.position.set(AIRPORT_CENTER.x, Y_ROAD + 0.015, AIRPORT_CENTER.z);
+      tarmac.receiveShadow = true;
+      apGroup.add(tarmac);
+
+      const runway = new THREE.Mesh(
+        new THREE.PlaneGeometry(46, 460),
+        new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.65 })
+      );
+      runway.rotation.x = -Math.PI / 2;
+      runway.position.set(AIRPORT_CENTER.x - 45, Y_ROAD + 0.025, AIRPORT_CENTER.z);
+      apGroup.add(runway);
+
+      const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+      for (let z = AIRPORT_CENTER.z - 210; z <= AIRPORT_CENTER.z + 210; z += 22) {
+        const dash = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 11), stripeMat);
+        dash.rotation.x = -Math.PI / 2;
+        dash.position.set(AIRPORT_CENTER.x - 45, Y_ROAD + 0.035, z);
+        apGroup.add(dash);
+      }
+
+      const lightMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      for (let z = AIRPORT_CENTER.z - 220; z <= AIRPORT_CENTER.z + 220; z += 28) {
+        [-69, -21].forEach((ox) => {
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), lightMat);
+          bulb.position.set(AIRPORT_CENTER.x + ox, 0.45, z);
+          apGroup.add(bulb);
+        });
+      }
+
+      const terminal = new THREE.Mesh(
+        new THREE.BoxGeometry(75, 22, 160),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.25 })
+      );
+      terminal.position.set(AIRPORT_CENTER.x + 115, 11, AIRPORT_CENTER.z);
+      apGroup.add(terminal);
+
+      const towerStem = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.5, 6.5, 48, 16),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.3 })
+      );
+      towerStem.position.set(AIRPORT_CENTER.x + 95, 24, AIRPORT_CENTER.z - 115);
+      const towerCab = new THREE.Mesh(
+        new THREE.CylinderGeometry(11, 7.5, 8, 16),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.85, roughness: 0.15 })
+      );
+      towerCab.position.set(AIRPORT_CENTER.x + 95, 51, AIRPORT_CENTER.z - 115);
+      apGroup.add(towerStem, towerCab);
+
+      [AIRPORT_CENTER.z + 120, AIRPORT_CENTER.z + 185].forEach((hz) => {
+        const hangar = new THREE.Mesh(
+          new THREE.CylinderGeometry(24, 24, 46, 20, 1, false, 0, Math.PI),
+          new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.35 })
+        );
+        hangar.rotation.z = Math.PI / 2;
+        hangar.rotation.y = Math.PI / 2;
+        hangar.position.set(AIRPORT_CENTER.x + 85, 0.2, hz);
+        apGroup.add(hangar);
+      });
+
+      exteriorGroup.add(apGroup);
+    }
+    buildLeonidaAirport();
+
+    // --------------------------------------------------------------------------
+    // 6. 10 HIGH-DETAIL 3D BUILDING INTERIORS
+    // --------------------------------------------------------------------------
+    const interiorGroup = new THREE.Group();
+    interiorGroup.visible = false;
+    scene.add(interiorGroup);
+
+    const interiorInteractables = [];
+    let interiorSpinners = [];
+
+    function clearInterior() {
+      while (interiorGroup.children.length > 0) interiorGroup.remove(interiorGroup.children[0]);
+      interiorInteractables.length = 0;
+      interiorSpinners = [];
+    }
+
+    function buildDetailedInterior(doorMeta) {
+      clearInterior();
+      const roomW = 28, roomD = 28, roomH = 8.5;
+
+      const intAmbient = new THREE.AmbientLight(0xffffff, 0.72);
+      const mainLight = new THREE.PointLight(doorMeta.accent, 2.2, 42);
+      mainLight.position.set(0, 6.8, 0);
+      interiorGroup.add(intAmbient, mainLight);
+
+      const floorTex = doorMeta.floorStyle === 'marbleGold' ? marbleGoldTex
+        : (doorMeta.floorStyle === 'wood' ? woodFloorTex : marbleWhiteTex);
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(roomW, roomD),
+        new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.22, metalness: 0.35 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = Y_INTERIOR_FLOOR;
+      interiorGroup.add(floor);
+
+      const ceiling = new THREE.Mesh(
+        new THREE.PlaneGeometry(roomW, roomD),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
+      );
+      ceiling.rotation.x = Math.PI / 2;
+      ceiling.position.y = roomH;
+      interiorGroup.add(ceiling);
+
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e2436, roughness: 0.55 });
+      [
+        { x: 0, z: -roomD * 0.5, ry: 0, w: roomW },
+        { x: 0, z: roomD * 0.5, ry: Math.PI, w: roomW },
+        { x: -roomW * 0.5, z: 0, ry: Math.PI / 2, w: roomD },
+        { x: roomW * 0.5, z: 0, ry: -Math.PI / 2, w: roomD }
+      ].forEach((ws) => {
+        const wMesh = new THREE.Mesh(new THREE.BoxGeometry(ws.w, roomH, 0.5), wallMat);
+        wMesh.position.set(ws.x, roomH * 0.5, ws.z);
+        wMesh.rotation.y = ws.ry;
+        interiorGroup.add(wMesh);
+
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(ws.w - 0.6, 0.16, 0.6), new THREE.MeshBasicMaterial({ color: doorMeta.accent }));
+        trim.position.set(ws.x, 3.6, ws.z);
+        trim.rotation.y = ws.ry;
+        interiorGroup.add(trim);
+      });
+
+      const exitFrame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.8, 0.35), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+      exitFrame.position.set(0, 2.0, roomD * 0.5 - 0.35);
+      interiorGroup.add(exitFrame);
+
+      interiorInteractables.push({
+        x: 0, z: roomD * 0.5 - 1.8, radius: 2.6,
+        label: '離開建築返回街道',
+        actionFn: () => exitBuildingToStreet()
+      });
+
+      const arch = doorMeta.archetypeId;
+      if (arch === 'CASINO') {
+        const bjTable = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.2, 1.05, 24), new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.45 }));
+        bjTable.position.set(-5.5, 0.72, -3.5);
+        const dealer = createDetailedHuman({ topColor: 0x111827, bottomColor: 0x111827, isFemale: true, hasPonytail: true });
+        dealer.position.set(-5.5, Y_INTERIOR_FLOOR, -6.2);
+        interiorGroup.add(bjTable, dealer);
+        interiorInteractables.push({ x: -5.5, z: -1.2, radius: 2.8, label: '遊玩 21 點 (Blackjack)', actionFn: () => openBuildingModal('CASINO', 'blackjack') });
+
+        const rBase = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 1.8, 1.05, 24), new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.4 }));
+        rBase.position.set(5.5, 0.72, -3.5);
+        const rWheel = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.2, 24), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 }));
+        rWheel.position.set(5.5, 1.32, -3.5);
+        interiorGroup.add(rBase, rWheel);
+        interiorSpinners.push(rWheel);
+        interiorInteractables.push({ x: 5.5, z: -1.2, radius: 2.8, label: '遊玩幸運輪盤 (Roulette)', actionFn: () => openBuildingModal('CASINO', 'roulette') });
+
+        for (let s = -4; s <= 4; s += 2) {
+          const slot = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.4, 1.1), new THREE.MeshStandardMaterial({ color: 0xbe185d, metalness: 0.6, roughness: 0.3 }));
+          slot.position.set(s, 1.4, -11.5);
+          interiorGroup.add(slot);
+        }
+        interiorInteractables.push({ x: 0, z: -9.5, radius: 3.2, label: '遊玩霓虹拉霸機 (Slots)', actionFn: () => openBuildingModal('CASINO', 'slots') });
+      } else if (arch === 'CLUB') {
+        const dancefloor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.12, 10), new THREE.MeshBasicMaterial({ color: 0xd946ef }));
+        dancefloor.position.set(0, Y_INTERIOR_FLOOR + 0.06, -1);
+        const partner = createDetailedHuman({ topColor: 0x0f766e, bottomColor: 0x1e293b, hasSunglasses: true });
+        partner.position.set(0, Y_INTERIOR_FLOOR, -9.5);
+        interiorGroup.add(dancefloor, partner);
+        interiorInteractables.push({ x: 0, z: -7.5, radius: 3.5, label: '與夥伴會合推進劇情 / VIP 吧台', actionFn: () => openBuildingModal('CLUB') });
+      } else if (arch === 'AMMU') {
+        const counter = new THREE.Mesh(new THREE.BoxGeometry(11, 1.2, 1.6), new THREE.MeshStandardMaterial({ color: 0x27272a, metalness: 0.7, roughness: 0.3 }));
+        counter.position.set(0, 0.8, -5.5);
+        interiorGroup.add(counter);
+        interiorInteractables.push({ x: 0, z: -3.5, radius: 3.4, label: '購買重型武器與防彈背心', actionFn: () => openBuildingModal('AMMU') });
+      } else if (arch === 'GARAGE') {
+        const lift = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.25, 8.5), new THREE.MeshStandardMaterial({ color: 0x0891b2, metalness: 0.75, roughness: 0.25 }));
+        lift.position.set(0, Y_INTERIOR_FLOOR + 0.12, -3.5);
+        const showCar = createSculptedCarMesh(0xec4899, false);
+        showCar.position.set(0, Y_INTERIOR_FLOOR + 0.25, -3.5);
+        interiorGroup.add(lift, showCar);
+        interiorInteractables.push({ x: 0, z: 2.2, radius: 3.8, label: '改裝雙渦輪引擎與烤漆', actionFn: () => openBuildingModal('GARAGE') });
+      } else if (arch === 'BANK') {
+        const vault = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 0.8, 28), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.9, roughness: 0.18 }));
+        vault.rotation.x = Math.PI / 2;
+        vault.position.set(0, 3.2, -12.8);
+        interiorGroup.add(vault);
+        interiorInteractables.push({ x: 0, z: -9.5, radius: 3.8, label: '進行中央銀行金庫三階段搶劫行動', actionFn: () => openBuildingModal('BANK') });
+      } else {
+        const desk = new THREE.Mesh(new THREE.BoxGeometry(7.5, 1.15, 1.8), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.5 }));
+        desk.position.set(0, 0.78, -5.5);
+        const hostNpc = createDetailedHuman({ topColor: doorMeta.accent, bottomColor: 0x0f172a, isFemale: true, hasPonytail: true });
+        hostNpc.position.set(0, Y_INTERIOR_FLOOR, -7.2);
+        interiorGroup.add(desk, hostNpc);
+        interiorInteractables.push({ x: 0, z: -3.5, radius: 3.4, label: `與櫃檯互動 (${doorMeta.name})`, actionFn: () => openBuildingModal(arch, null, doorMeta.name) });
+      }
+    }
+
+    function enterBuilding(doorMeta) {
+      if (state.inVehicle) exitVehicle();
+      state.locationMode = doorMeta.archetypeId;
+      state.currentBuildingMeta = doorMeta;
+      exteriorGroup.visible = false;
+      interiorGroup.visible = true;
+      buildDetailedInterior(doorMeta);
+
+      state.pos.set(0, Y_INTERIOR_FLOOR, 9.6);
+      state.yaw = Math.PI;
+      heroGroup.position.copy(state.pos);
+      heroGroup.rotation.y = state.yaw;
+
+      document.getElementById('hud-location').textContent = doorMeta.name;
+      sfx.playChime(true);
+      showToast(`🚪 已進入：${doorMeta.name}`);
+
+      if (state.chapter === 1 && doorMeta.archetypeId === 'CLUB') advanceStory(2);
+      else if (state.chapter === 3 && doorMeta.archetypeId === 'GARAGE') advanceStory(4);
+      else if (state.chapter === 4 && doorMeta.archetypeId === 'AMMU') advanceStory(5);
+    }
+
+    function exitBuildingToStreet() {
+      const doorMeta = state.currentBuildingMeta;
+      state.locationMode = 'EXTERIOR';
+      interiorGroup.visible = false;
+      exteriorGroup.visible = true;
+
+      if (doorMeta) state.pos.set(doorMeta.doorX, Y_SIDEWALK, doorMeta.doorZ + 2.2);
+      else state.pos.set(-4.2, Y_SIDEWALK, 34);
+      state.yaw = 0;
+      heroGroup.position.copy(state.pos);
+      heroGroup.rotation.y = state.yaw;
+
+      document.getElementById('hud-location').textContent = getDistrictName(state.pos.x, state.pos.z);
+      sfx.playChime(false);
+    }
+
+    // --------------------------------------------------------------------------
+    // 7. SCULPTED VEHICLES, AIRCRAFT & STRICT SIDEWALK PEDESTRIANS
+    // --------------------------------------------------------------------------
+    function createSculptedCarMesh(bodyColor = 0xf43f5e, isCop = false) {
+      const car = new THREE.Group();
+      const shape = new THREE.Shape();
+      shape.moveTo(-2.25, 0.34);
+      shape.lineTo(2.25, 0.34);
+      shape.lineTo(2.18, 0.76);
+      shape.lineTo(1.25, 0.92);
+      shape.lineTo(0.45, 1.38);
+      shape.lineTo(-0.92, 1.38);
+      shape.lineTo(-1.85, 0.92);
+      shape.lineTo(-2.25, 0.74);
+      shape.closePath();
+
+      const chassisGeo = new THREE.ExtrudeGeometry(shape, { steps: 1, depth: 1.86, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.10, bevelSegments: 4 });
+      chassisGeo.translate(0, 0, -0.93);
+      chassisGeo.rotateY(Math.PI / 2);
+
+      const paintMat = new THREE.MeshStandardMaterial({ color: isCop ? 0x0f172a : bodyColor, metalness: 0.72, roughness: 0.22 });
+      const chassis = new THREE.Mesh(chassisGeo, paintMat);
+      chassis.castShadow = true;
+      car.add(chassis);
+
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.44, 1.55), new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.9, roughness: 0.1 }));
+      cabin.position.set(0, 1.14, -0.18);
+      car.add(cabin);
+
+      if (isCop) {
+        const sirenBar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 0.28), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        sirenBar.position.set(0, 1.42, -0.1);
+        car.add(sirenBar);
+      }
+
+      const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 18);
+      wheelGeo.rotateZ(Math.PI / 2);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 });
+      const wheels = [];
+      [[-0.96, 0.38, 1.38], [0.96, 0.38, 1.38], [-0.96, 0.38, -1.38], [0.96, 0.38, -1.38]].forEach(([wx, wy, wz]) => {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.position.set(wx, wy, wz);
+        car.add(w);
+        wheels.push(w);
+      });
+
+      car.userData = { paintMat, wheels, isCop };
+      return car;
+    }
+
+    function createSculptedAircraftMesh(bodyColor = 0xf8fafc, isJet = false) {
+      const plane = new THREE.Group();
+      const paintMat = new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.82, roughness: 0.18 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.95, roughness: 0.08 });
+
+      const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(isJet ? 0.85 : 1.15, isJet ? 0.55 : 0.7, isJet ? 11 : 13.5, 20), paintMat);
+      fuselage.rotation.x = Math.PI / 2;
+      fuselage.position.y = 1.6;
+      fuselage.castShadow = true;
+      plane.add(fuselage);
+
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(isJet ? 0.85 : 1.15, 3.2, 20), paintMat);
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, 1.6, isJet ? 7.1 : 8.35);
+      plane.add(nose);
+
+      const cockpit = new THREE.Mesh(new THREE.SphereGeometry(isJet ? 0.78 : 1.02, 16, 12), glassMat);
+      cockpit.scale.set(0.85, 0.65, 2.2);
+      cockpit.position.set(0, 2.2, isJet ? 3.2 : 4.2);
+      plane.add(cockpit);
+
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(isJet ? 11.5 : 15.5, 0.18, isJet ? 3.6 : 2.6), paintMat);
+      wing.position.set(0, 1.55, 0.4);
+      wing.castShadow = true;
+      plane.add(wing);
+
+      const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.8, 2.2), paintMat);
+      tailFin.position.set(0, 3.0, isJet ? -4.6 : -5.6);
+      const hStab = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.15, 1.4), paintMat);
+      hStab.position.set(0, 1.8, isJet ? -4.8 : -5.8);
+      plane.add(tailFin, hStab);
+
+      const gearMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
+      [[0, 0.45, 4.2], [-1.8, 0.45, -1.2], [1.8, 0.45, -1.2]].forEach(([gx, gy, gz]) => {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.25, 12), gearMat);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(gx, gy, gz);
+        plane.add(wheel);
+      });
+
+      plane.userData = { paintMat, wheels: [], isCop: false };
+      return plane;
+    }
+
+    const vehicles = [];
+    const CAR_COLORS = [0xf43f5e, 0x06b6d4, 0xfacc15, 0xa855f7, 0xf8fafc, 0x10b981, 0xf97316, 0x3b82f6];
+    const CAR_NAMES = ['Banshee Jester R', 'Sabre Turbo GT', 'Cheetah Classic', 'Infernus V12', 'Comet Retro', 'Zentorno RS', 'T20 Hyper'];
+
+    const starterCarMesh = createSculptedCarMesh(0xf43f5e, false);
+    starterCarMesh.position.set(34, Y_ROAD, 26);
+    exteriorGroup.add(starterCarMesh);
+    vehicles.push({ mesh: starterCarMesh, name: 'Banshee Jester R (私人超跑)', isCop: false, isAircraft: false, speed: 0, maxSpeed: 54, yaw: 0, pitch: 0, roll: 0, altitude: 0, aiActive: false, knockVx: 0, knockVz: 0 });
+
+    const jetMesh = createSculptedAircraftMesh(0x38bdf8, true);
+    jetMesh.position.set(AIRPORT_CENTER.x - 45, 0.18, AIRPORT_CENTER.z + 160);
+    exteriorGroup.add(jetMesh);
+    vehicles.push({ mesh: jetMesh, name: 'F-99 雷歐尼達超音速戰機', isCop: false, isAircraft: true, speed: 0, maxSpeed: 115, yaw: Math.PI, pitch: 0, roll: 0, altitude: 0, aiActive: false });
+
+    const bizJetMesh = createSculptedAircraftMesh(0xf8fafc, false);
+    bizJetMesh.position.set(AIRPORT_CENTER.x + 25, 0.18, AIRPORT_CENTER.z - 40);
+    exteriorGroup.add(bizJetMesh);
+    vehicles.push({ mesh: bizJetMesh, name: '灣流 G650 私人商務噴射機', isCop: false, isAircraft: true, speed: 0, maxSpeed: 88, yaw: 0, pitch: 0, roll: 0, altitude: 0, aiActive: false });
+
+    for (let i = 0; i < 56; i++) {
+      const isCop = i % 9 === 0;
+      const isFastRacer = !isCop && i % 4 === 0;
+      const mesh = createSculptedCarMesh(CAR_COLORS[i % CAR_COLORS.length], isCop);
+      const isNorthSouth = i % 2 === 0;
+      const laneIdx = (i % 13) - 6;
+      const dir = (i % 4 < 2) ? 1 : -1;
+      const baseSpeed = isFastRacer ? (30 + (i % 10)) : (isCop ? 24 : (18 + (i % 8)));
+
+      if (isNorthSouth) {
+        const roadX = laneIdx * BLOCK_PITCH + BLOCK_PITCH * 0.5 + (dir > 0 ? 4.2 : -4.2);
+        const startZ = (((i * 137) % 1400) - 700);
+        mesh.position.set(roadX, Y_ROAD, startZ);
+        mesh.rotation.y = dir > 0 ? 0 : Math.PI;
+      } else {
+        const roadZ = laneIdx * BLOCK_PITCH + BLOCK_PITCH * 0.5 + (dir > 0 ? 4.2 : -4.2);
+        const startX = (((i * 149) % 1400) - 700);
+        mesh.position.set(startX, Y_ROAD, roadZ);
+        mesh.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      }
+
+      exteriorGroup.add(mesh);
+      vehicles.push({
+        mesh,
+        name: isCop ? 'VCPD 巡邏警車' : (isFastRacer ? '街頭改裝超跑 (高速)' : CAR_NAMES[i % CAR_NAMES.length]),
+        isCop,
+        isAircraft: false,
+        speed: baseSpeed,
+        maxSpeed: isFastRacer ? 66 : 48,
+        yaw: mesh.rotation.y,
+        pitch: 0,
+        roll: 0,
+        altitude: 0,
+        aiActive: true,
+        axis: isNorthSouth ? 'NS' : 'EW',
+        dir,
+        knockVx: 0,
+        knockVz: 0
+      });
+    }
+
+    // High-Density Evenly Distributed Sidewalk Pedestrians (Strictly on Sidewalks, never on roads!)
+    const pedestrians = [];
+    const PED_TOP_COLORS = [0xec4899, 0x06b6d4, 0xf59e0b, 0x8b5cf6, 0x10b981, 0xf8fafc, 0xef4444];
+    const PED_BOT_COLORS = [0x1e3a8a, 0x0f172a, 0x334155, 0x713f12, 0x111827];
+    const PED_SKINS = [0xe0ac8b, 0xd69672, 0xc68642, 0x8d5524, 0xf1c27d];
+
+    const SW_LOOP_RADIUS = 22.2;
+    function getSidewalkCornerCoords(gx, gz, cornerIdx) {
+      const cx = gx * BLOCK_PITCH;
+      const cz = gz * BLOCK_PITCH;
+      const corners = [
+        [cx - SW_LOOP_RADIUS, cz - SW_LOOP_RADIUS],
+        [cx + SW_LOOP_RADIUS, cz - SW_LOOP_RADIUS],
+        [cx + SW_LOOP_RADIUS, cz + SW_LOOP_RADIUS],
+        [cx - SW_LOOP_RADIUS, cz + SW_LOOP_RADIUS]
+      ];
+      return corners[cornerIdx % 4];
+    }
+
+    for (let i = 0; i < 121; i++) {
+      const isFemale = i % 2 === 0;
+      const isCop = i % 15 === 0;
+      const rig = createDetailedHuman({
+        skinColor: PED_SKINS[i % PED_SKINS.length],
+        topColor: PED_TOP_COLORS[i % PED_TOP_COLORS.length],
+        bottomColor: PED_BOT_COLORS[i % PED_BOT_COLORS.length],
+        isFemale,
+        hasPonytail: isFemale && i % 4 === 0,
+        hasSunglasses: i % 3 === 0,
+        isCop
+      });
+      let gx = (i % 11) - 5;
+      let gz = Math.floor(i / 11) - 5;
+      if (isAirportZone(gx, gz)) { gx = 1; gz = 1; }
+
+      const cornerIdx = i % 4;
+      const [sx, sz] = getSidewalkCornerCoords(gx, gz, cornerIdx);
+      const nextCornerIdx = (cornerIdx + 1) % 4;
+      const [tx, tz] = getSidewalkCornerCoords(gx, gz, nextCornerIdx);
+      const tLerp = ((i * 37) % 100) / 100;
+      const px = sx + (tx - sx) * tLerp;
+      const pz = sz + (tz - sz) * tLerp;
+
+      rig.position.set(px, Y_SIDEWALK, pz);
+      exteriorGroup.add(rig);
+
+      pedestrians.push({
+        mesh: rig,
+        gx,
+        gz,
+        targetCorner: nextCornerIdx,
+        hp: 100,
+        dead: false,
+        knockdownTimer: 0,
+        vx: 0,
+        vz: 0,
+        yaw: Math.atan2(tx - px, tz - pz),
+        cycle: Math.random() * 6,
+        isCop
+      });
+    }
+
+    // --------------------------------------------------------------------------
+    // 8. PEACEFUL 0-STAR START & GTA RED SEARCH CIRCLE ESCAPE SYSTEM
+    // --------------------------------------------------------------------------
+    function triggerCrime(starsToAdd, reasonText) {
+      if (state.inCutscene || state.inCredits) return;
+      const prev = state.wanted;
+      state.wanted = Math.min(5, Math.max(state.wanted, starsToAdd));
+      const searchRadius = 115 + state.wanted * 35;
+
+      state.searchZone = {
+        x: state.pos.x,
+        z: state.pos.z,
+        radius: searchRadius,
+        evadeProgress: 0
+      };
+
+      if (state.wanted > prev) {
+        sfx.playChime(false);
+        showToast(`🚨 ${reasonText}！通緝等級 ${state.wanted}★ — 逃出雷達紅圈即可消星！`);
+      }
+      updateWantedUI();
+    }
+
+    function clearWantedStars() {
+      state.wanted = 0;
+      state.searchZone = null;
+      updateWantedUI();
+      sfx.playChime(true);
+      showToast('✅ 已成功逃出警方紅圈，通緝星星完全消除！');
+    }
+
+    function updateWantedUI() {
+      const stars = document.querySelectorAll('#wanted-stars span');
+      const isOutside = state.searchZone
+        ? Math.hypot(state.pos.x - state.searchZone.x, state.pos.z - state.searchZone.z) > state.searchZone.radius
+        : false;
+
+      stars.forEach((el) => {
+        const s = Number(el.dataset.s);
+        if (s <= state.wanted) el.className = isOutside ? 'star-evading' : 'star-on';
+        else el.className = 'text-white/20';
+      });
+
+      const badge = document.getElementById('evasion-badge');
+      if (state.wanted > 0 && isOutside) badge.classList.remove('hidden');
+      else badge.classList.add('hidden');
+    }
+
+    // --------------------------------------------------------------------------
+    // 9. DRAMATIC EXPANDED 5-CHAPTER STORYLINE -> SACRIFICE -> CREDITS
+    // --------------------------------------------------------------------------
+    const CHAPTER_MISSIONS = [
+      { ch: 1, title: '第一章 • 霓虹下的密約', obj: '前往「罪惡之夜夜總會」與傑森會合，取回卡特爾黑名單', target: { x: 0, z: 22 } },
+      { ch: 2, title: '第二章 • 遠東賭局背叛', obj: '駕車跨越城區前往「星光皇宮大賭場」(260m) 贏回籌碼並揭發內鬼', target: { x: 204, z: 158 } },
+      { ch: 3, title: '第三章 • 跨區追殺與改車', obj: '甩開伏擊並前往西北區「霓虹超跑改車廠」(420m) 升級雙渦輪', target: { x: -204, z: -114 } },
+      { ch: 4, title: '第四章 • 北境血色軍火庫', obj: '趕往北區「武裝國度軍火庫」(320m) 武裝重型火力迎戰聯邦特勤', target: { x: 0, z: -250 } },
+      { ch: 5, title: '第五章 • 黎明前的最終金庫', obj: '長途突襲西南金融區「雷歐尼達中央銀行」(620m)，完成三階段金庫搶劫！', target: { x: -272, z: 294 } }
+    ];
+
+    const CUTSCENES = {
+      1: [
+        { speaker: 'LUCIA CAMINOS', line: '「傑森，我們從小在雷歐尼達的泥濘裡掙扎到今天……今晚只要從夜總會拿到那份名單，我們就再也不用看任何人的臉色。」' },
+        { speaker: 'JASON DUVAL', line: '「我這輩子從來沒怕過子彈，露西亞，我只怕失去你。記住，無論今晚發生什麼事，我們都要一起活著走出去。」' },
+        { speaker: 'LUCIA CAMINOS', line: '「一言為定。等這票結束，我們就買一艘帆船，向著沒有盡頭的金色海岸出發。」' }
+      ],
+      2: [
+        { speaker: 'VIP INFORMANT', line: '「哈哈，你們以為夜總會的名單就是全部？真正的帳本和這座城市高官的把柄，全鎖在星光賭場與中央銀行的深處！」' },
+        { speaker: 'JASON DUVAL', line: '「這群人把我們當成棋子耍！既然他們不給活路，我們就把星光賭場的莊家連根拔起！」' },
+        { speaker: 'LUCIA CAMINOS', line: '「在牌桌上贏回屬於我們的一切，然後直接殺向他們的金庫！」' }
+      ],
+      3: [
+        { speaker: 'SYNDICATE BOSS', line: '「全城發布紅色追殺令！封鎖每一條跨海大橋與高速幹道，絕對不能讓那對男女活過今晚！」' },
+        { speaker: 'JASON DUVAL', line: '「後視鏡裡全是幫派的黑頭車！坐穩了露西亞，我們衝去西北區的改車廠把雙渦輪催到極限！」' },
+        { speaker: 'LUCIA CAMINOS', line: '「只要我們還握著彼此的手，就沒有任何包圍網能困住我們！」' }
+      ],
+      4: [
+        { speaker: 'FEDERAL COMMANDER', line: '「目標已進入北境武裝國度周邊，全體特勤小隊裝填實彈，準備進行無差別清剿！」' },
+        { speaker: 'LUCIA CAMINOS', line: '「（一邊裝填彈匣，聲音微微顫抖卻無比堅定）傑森……如果等一下在銀行裡面，最後真的只有一個人能衝出去……你答應我，一定要活下去。」' },
+        { speaker: 'JASON DUVAL', line: '「別說這種傻話！要走一起走，要留一起留，我絕不會獨自一個人活在沒有你的世界裡！」' }
+      ],
+      5: [
+        { speaker: 'LUCIA CAMINOS', line: '「五百萬黃金已經裝袋了……可是你看外面的探照燈，整條街都被裝甲車和狙擊手封死了，只剩地下排水道能通往快艇碼頭！」' },
+        { speaker: 'JASON DUVAL', line: '「我來斷後！你背著金袋先走，快！」' },
+        { speaker: 'LUCIA CAMINOS', line: '「（突然將金袋塞進傑森懷裡，用力將他推進地下防爆通道，隨即按下了單向反鎖按鈕）對不起，傑森……這一次，換我來保護你。」' },
+        { speaker: 'JASON DUVAL', line: '「（瘋狂拍打厚重的防爆鋼門）露西亞！！把門打開！不要這樣對我！露西亞——！！」' },
+        { speaker: 'LUCIA CAMINOS', line: '「（隔著防彈玻璃望著他，淚水滑落卻綻放出最溫柔的微笑）替我看看黎明海面上的第一道陽光……好好活下去，替我自由地活下去……再見了，我的愛人。」' },
+        { speaker: 'SYSTEM • 終章結局', line: '防爆門後傳來最後一陣震耳欲聾的槍響與爆破火光——破曉的晨曦照亮了雷歐尼達海面，有人化作海風，只為換取所愛之人迎向陽光的自由。' }
+      ]
+    };
+
+    let activeCutsceneLines = [];
+    let cutsceneLineIdx = 0;
+    let isFinaleCutscene = false;
+
+    function playCutscene(chapterNum, isFinale = false) {
+      const lines = CUTSCENES[chapterNum];
+      if (!lines) return;
+      state.inCutscene = true;
+      isFinaleCutscene = isFinale;
+      activeCutsceneLines = lines;
+      cutsceneLineIdx = 0;
+      document.getElementById('cine-bars').classList.add('cine-active');
+      document.getElementById('cutscene-overlay').classList.remove('hidden');
+      document.getElementById('cine-chapter-tag').textContent = isFinale ? 'FINALE • 黎明前的犧牲' : `CHAPTER 0${chapterNum}`;
+      renderCutsceneLine();
+    }
+
+    function renderCutsceneLine() {
+      const item = activeCutsceneLines[cutsceneLineIdx];
+      if (!item) {
+        endCutscene();
+        return;
+      }
+      document.getElementById('cine-speaker').textContent = item.speaker;
+      document.getElementById('cine-subtitle').textContent = item.line;
+    }
+
+    function endCutscene() {
+      state.inCutscene = false;
+      document.getElementById('cine-bars').classList.remove('cine-active');
+      document.getElementById('cutscene-overlay').classList.add('hidden');
+      if (isFinaleCutscene) {
+        isFinaleCutscene = false;
+        triggerEndingCredits();
+      }
+    }
+
+    function advanceStory(ch) {
+      state.chapter = ch;
+      const m = CHAPTER_MISSIONS[ch - 1];
+      if (m) {
+        document.getElementById('mission-chapter').textContent = m.title;
+        document.getElementById('mission-objective').textContent = m.obj;
+        playCutscene(ch, false);
+      }
+    }
+
+    function triggerEndingCredits() {
+      state.inCredits = true;
+      document.getElementById('credits-overlay').classList.remove('hidden');
+      const roller = document.getElementById('credits-roller');
+      roller.classList.remove('credits-roll');
+      void roller.offsetWidth;
+      roller.classList.add('credits-roll');
+      sfx.playChime(true);
+    }
+
+    // --------------------------------------------------------------------------
+    // 10. INTERACTIVE BUILDING MODALS, BANK HEIST & CASINO MINI-GAMES
+    // --------------------------------------------------------------------------
+    function openBuildingModal(arch, subTab = null, customTitle = null) {
+      const overlay = document.getElementById('modal-overlay');
+      const titleEl = document.getElementById('modal-title');
+      const subEl = document.getElementById('modal-subtitle');
+      const bodyEl = document.getElementById('modal-body');
+      document.getElementById('modal-cash').textContent = state.cash.toLocaleString();
+      overlay.classList.remove('hidden');
+
+      if (arch === 'CASINO') {
+        subEl.textContent = 'STARLIGHT PALACE CASINO';
+        titleEl.textContent = '🎰 星光皇宮大賭場';
+        const tab = subTab || 'blackjack';
+        bodyEl.innerHTML = `
+          <div class="flex gap-2 mb-4">
+            <button onclick="openBuildingModal('CASINO','blackjack')" class="px-4 py-2 rounded-xl font-extrabold text-xs ${tab==='blackjack'?'bg-pink-500 text-white':'bg-white/10 text-slate-300'}">🃏 21點 Blackjack</button>
+            <button onclick="openBuildingModal('CASINO','roulette')" class="px-4 py-2 rounded-xl font-extrabold text-xs ${tab==='roulette'?'bg-pink-500 text-white':'bg-white/10 text-slate-300'}">🎡 幸運輪盤 Roulette</button>
+            <button onclick="openBuildingModal('CASINO','slots')" class="px-4 py-2 rounded-xl font-extrabold text-xs ${tab==='slots'?'bg-pink-500 text-white':'bg-white/10 text-slate-300'}">🎰 霓虹拉霸 Slots</button>
+          </div>
+          <div id="casino-game-area" class="p-5 rounded-2xl bg-black/55 border border-white/15 text-white"></div>
+        `;
+        renderCasinoGame(tab);
+      } else if (arch === 'CLUB') {
+        subEl.textContent = 'VIP NIGHTLIFE & STORY CHOICE';
+        titleEl.textContent = '💃 罪惡之夜夜總會';
+        bodyEl.innerHTML = `
+          <div class="space-y-4">
+            <div class="p-4 rounded-2xl bg-pink-950/35 border border-pink-400/40 space-y-2">
+              <div class="font-extrabold text-pink-300 text-sm">🎭 劇情互動抉擇：面對幫派威脅的態度</div>
+              <p class="text-xs text-slate-200">目前路線：<strong>${state.storyChoice === 'DEFIANT' ? '強硬反擊路線' : '暗中臥底路線'}</strong></p>
+              <div class="flex flex-wrap gap-2 pt-1">
+                <button onclick="setStoryChoice('DEFIANT')" class="px-4 py-2 rounded-xl bg-rose-500 text-white font-black text-xs">🔥 強硬反擊 (+$1,500 賞金)</button>
+                <button onclick="setStoryChoice('MERCY')" class="px-4 py-2 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs">🕵️ 暗中臥底 (+100% 護甲情報)</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button onclick="healAtShop()" class="p-4 rounded-2xl bg-white/5 border border-emerald-400/35 text-left">
+                <div class="font-extrabold text-emerald-300 text-sm">🍹 VIP 特調補給 ($120)</div>
+                <div class="text-xs text-slate-300 mt-0.5">恢復 100% 生命值</div>
+              </button>
+              <button onclick="collectShopContract()" class="p-4 rounded-2xl bg-white/5 border border-amber-400/35 text-left">
+                <div class="font-extrabold text-amber-300 text-sm">💼 接取地下情報委託</div>
+                <div class="text-xs text-slate-300 mt-0.5">立即獲得 $1,200 報酬</div>
+              </button>
+            </div>
+          </div>
+        `;
+      } else if (arch === 'AMMU') {
+        subEl.textContent = 'AMMU-NATION TACTICAL';
+        titleEl.textContent = '🔫 武裝國度軍火庫';
+        bodyEl.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-4 rounded-2xl bg-white/5 border border-sky-400/35 flex items-center justify-between">
+              <div><div class="font-extrabold text-sky-300">🛡️ 重型克維拉防彈衣</div><div class="text-xs text-slate-400">護甲值恢復至 100%</div></div>
+              <button onclick="buyArmor()" class="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-black text-xs">$450</button>
+            </div>
+            ${WEAPONS.filter(w => w.price > 0).map(w => `
+              <div class="p-4 rounded-2xl bg-white/5 border border-amber-400/35 flex items-center justify-between">
+                <div><div class="font-extrabold text-white">${w.icon} ${w.name}</div><div class="text-xs text-slate-400">威力 ${w.damage}</div></div>
+                <button onclick="buyWeapon(${w.id})" class="px-4 py-2 rounded-xl ${w.owned?'bg-emerald-500 text-slate-950':'bg-amber-400 text-slate-950'} font-black text-xs">
+                  ${w.owned ? '已擁有 / 裝備' : '$' + w.price.toLocaleString()}
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (arch === 'GARAGE') {
+        subEl.textContent = 'NEON CUSTOMS GARAGE';
+        titleEl.textContent = '🏎️ 霓虹超跑改車廠';
+        bodyEl.innerHTML = `
+          <div class="space-y-4">
+            <div class="p-4 rounded-2xl bg-white/5 border border-cyan-400/35 flex items-center justify-between">
+              <div><div class="font-extrabold text-cyan-300 text-base">⚡ Stage-3 雙渦輪增壓套件</div><div class="text-xs text-slate-300">提升最高車速至 280 KM/H</div></div>
+              <button onclick="upgradeVehicleTurbo()" class="px-5 py-2.5 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs">$1,500 改裝</button>
+            </div>
+            <div class="p-4 rounded-2xl bg-white/5 border border-pink-400/35">
+              <div class="font-extrabold text-pink-300 text-sm mb-2">🎨 客製化金屬烤漆 ($300)</div>
+              <div class="flex flex-wrap gap-2">
+                ${[['#f43f5e','邁阿密玫紅'],['#06b6d4','電光蔚藍'],['#facc15','黃金超跑'],['#a855f7','紫晶霓虹'],['#10b981','翡翠綠'],['#f8fafc','珍珠極白']].map(([hex, n]) => `
+                  <button onclick="paintVehicle('${hex}')" class="px-3 py-1.5 rounded-lg border border-white/20 text-xs font-bold text-white flex items-center gap-1.5" style="background:${hex}33">
+                    <span class="w-3 h-3 rounded-full" style="background:${hex}"></span>${n}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (arch === 'BANK') {
+        subEl.textContent = 'LEONIDA FEDERAL RESERVE • MULTI-STAGE HEIST';
+        titleEl.textContent = '🏦 雷歐尼達中央銀行金庫搶劫行動';
+        const step = state.bankHeistStep;
+        bodyEl.innerHTML = `
+          <div class="space-y-4">
+            <div class="grid grid-cols-3 gap-2 text-center text-xs">
+              <div class="p-3 rounded-2xl border ${step >= 1 ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-pink-500/20 border-pink-400 text-white'} font-black">
+                1️⃣ 駭入雷射保全網<br/><span class="text-[10px] font-normal">${step >= 1 ? '✅ 已破解' : '進行中'}</span>
+              </div>
+              <div class="p-3 rounded-2xl border ${step >= 2 ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : (step === 1 ? 'bg-amber-500/20 border-amber-400 text-white' : 'bg-white/5 border-white/10 text-slate-400')} font-black">
+                2️⃣ 熱熔鑽破防爆金庫<br/><span class="text-[10px] font-normal">${step >= 2 ? '✅ 已開啟' : (step === 1 ? '準備鑽破' : '鎖定中')}</span>
+              </div>
+              <div class="p-3 rounded-2xl border ${step >= 3 ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : (step === 2 ? 'bg-rose-500/20 border-rose-400 text-white' : 'bg-white/5 border-white/10 text-slate-400')} font-black">
+                3️⃣ 裝袋 $500萬 黃金與突圍<br/><span class="text-[10px] font-normal">${step >= 3 ? '✅ 已得手' : (step === 2 ? '可裝袋' : '鎖定中')}</span>
+              </div>
+            </div>
+
+            ${step === 0 ? `
+              <div class="p-5 rounded-2xl bg-black/60 border border-pink-400/40 text-center space-y-3">
+                <div class="text-3xl">💻🔐</div>
+                <div class="font-extrabold text-pink-300 text-base">第一階段：破解聯邦金庫雙重動態密碼</div>
+                <p class="text-xs text-slate-300">傑森正在大廳壓制警衛！請點擊下方按鈕繞過主機防火牆並關閉紅外線警報。</p>
+                <div class="w-full h-3 bg-white/10 rounded-full overflow-hidden max-w-md mx-auto">
+                  <div class="h-full bg-gradient-to-r from-pink-500 to-cyan-400 transition-all duration-200" style="width:${state.bankHeistProgress}%"></div>
+                </div>
+                <button onclick="advanceBankHeistStep()" class="px-7 py-3 rounded-2xl bg-pink-500 hover:bg-pink-400 text-white font-black text-xs sm:text-sm shadow-lg transition">
+                  ⚡ 執行量子解密破解 (+35% 進度)
+                </button>
+              </div>
+            ` : step === 1 ? `
+              <div class="p-5 rounded-2xl bg-black/60 border border-amber-400/40 text-center space-y-3">
+                <div class="text-3xl">🔥⚙️</div>
+                <div class="font-extrabold text-amber-300 text-base">第二階段：使用高溫熱熔鑽切開鈦合金金庫門</div>
+                <p class="text-xs text-slate-300">特勤隊已經包圍銀行正門！加快鑽探速度，在防爆門鎖死前切開主軸！</p>
+                <div class="w-full h-3 bg-white/10 rounded-full overflow-hidden max-w-md mx-auto">
+                  <div class="h-full bg-gradient-to-r from-amber-400 to-rose-500 transition-all duration-200" style="width:${state.bankHeistProgress}%"></div>
+                </div>
+                <button onclick="advanceBankHeistStep()" class="px-7 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition">
+                  🔥 全功率推進熱熔鑽 (+35% 進度)
+                </button>
+              </div>
+            ` : step === 2 ? `
+              <div class="p-5 rounded-2xl bg-black/60 border border-emerald-400/40 text-center space-y-3">
+                <div class="text-3xl">💰🏆</div>
+                <div class="font-extrabold text-emerald-300 text-base">第三階段：金庫大門已開啟！將黃金與現鈔裝入旅行袋</div>
+                <p class="text-xs text-slate-300">裝滿這批 $5,000,000 黃金後，我們就得面對外面重裝包圍的最終抉擇……</p>
+                <div class="w-full h-3 bg-white/10 rounded-full overflow-hidden max-w-md mx-auto">
+                  <div class="h-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all duration-200" style="width:${state.bankHeistProgress}%"></div>
+                </div>
+                <button onclick="advanceBankHeistStep()" class="px-7 py-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition">
+                  🎒 搶裝金條與現鈔 (+50% 裝袋量)
+                </button>
+              </div>
+            ` : `
+              <div class="p-5 rounded-2xl bg-rose-950/45 border border-rose-400/50 text-center space-y-4">
+                <div class="text-4xl">🚨🌅💔</div>
+                <h3 class="text-xl font-black text-rose-300">$5,000,000 已全數得手 — 但正門與後巷已被重裝特勤徹底封死！</h3>
+                <p class="text-xs sm:text-sm text-slate-200">外部裝甲車已經架起火力網，只有一個人能帶著這筆自由的代價衝向碼頭快艇……</p>
+                <button onclick="triggerBankFinale()" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 font-gta text-2xl tracking-wider shadow-lg hover:scale-105 transition">
+                  🎬 做出最終犧牲抉擇並進入終章結局
+                </button>
+              </div>
+            `}
+          </div>
+        `;
+      } else {
+        subEl.textContent = 'LEONIDA ENTERABLE INTERIOR';
+        titleEl.textContent = customTitle || '雷歐尼達精品商鋪';
+        bodyEl.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="p-4 rounded-2xl bg-white/5 border border-emerald-400/35 space-y-2">
+              <div class="font-extrabold text-emerald-300">🍹 精品餐飲與能量補給</div>
+              <p class="text-xs text-slate-300">享用特調飲品與餐點，立即恢復 100% 生命值。</p>
+              <button onclick="healAtShop()" class="w-full py-2.5 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs">$120 恢復滿血</button>
+            </div>
+            <div class="p-4 rounded-2xl bg-white/5 border border-amber-400/35 space-y-2">
+              <div class="font-extrabold text-amber-300">💼 街區地下委託報酬</div>
+              <p class="text-xs text-slate-300">完成區域委託交易，獲得 $1,200 報酬。</p>
+              <button onclick="collectShopContract()" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">領取 $1,200 委託金</button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    let bjPlayer = [], bjDealer = [], bjBet = 500;
+    function renderCasinoGame(tab) {
+      const area = document.getElementById('casino-game-area');
+      if (!area) return;
+      if (tab === 'blackjack') {
+        area.innerHTML = `
+          <div class="text-center space-y-3">
+            <div class="text-xs text-amber-300 font-bold">單局下注：$500 (獲勝贏得 $1,000)</div>
+            <div id="bj-status" class="text-sm font-extrabold text-cyan-300">點擊「發牌開始」挑戰荷官！</div>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="p-3 rounded-xl bg-white/5">荷官手牌：<div id="bj-dealer" class="text-lg font-hud mt-1">?</div></div>
+              <div class="p-3 rounded-xl bg-white/5">你的手牌：<div id="bj-player" class="text-lg font-hud mt-1">?</div></div>
+            </div>
+            <div class="flex justify-center gap-2 pt-2">
+              <button onclick="bjStart()" class="px-4 py-2 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs">發牌開始 ($500)</button>
+              <button onclick="bjHit()" class="px-4 py-2 rounded-xl bg-sky-400 text-slate-950 font-black text-xs">要牌 (Hit)</button>
+              <button onclick="bjStand()" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">停牌 (Stand)</button>
+            </div>
+          </div>
+        `;
+      } else if (tab === 'roulette') {
+        area.innerHTML = `
+          <div class="text-center space-y-4">
+            <div class="text-xs text-amber-300 font-bold">幸運輪盤下注：$500 (紅/黑 2倍賠率，綠色 0 號 14倍賠率！)</div>
+            <div id="rl-res" class="font-hud text-2xl font-black text-white">🎡 準備旋轉</div>
+            <div class="flex justify-center gap-3">
+              <button onclick="spinRoulette('RED')" class="px-5 py-3 rounded-xl bg-rose-600 text-white font-black text-xs">押紅色 (2x)</button>
+              <button onclick="spinRoulette('BLACK')" class="px-5 py-3 rounded-xl bg-slate-800 border border-white/30 text-white font-black text-xs">押黑色 (2x)</button>
+              <button onclick="spinRoulette('GREEN')" class="px-5 py-3 rounded-xl bg-emerald-600 text-white font-black text-xs">押 0 號 (14x)</button>
+            </div>
+          </div>
+        `;
+      } else {
+        area.innerHTML = `
+          <div class="text-center space-y-4">
+            <div class="text-xs text-amber-300 font-bold">霓虹拉霸機：$250 / 次 (三連線最高贏 $5,000)</div>
+            <div id="slot-reels" class="text-4xl font-black tracking-widest py-3 bg-black/60 rounded-2xl border border-pink-500/40">💎 🍒 7️⃣</div>
+            <div id="slot-msg" class="text-xs font-bold text-cyan-300">祝你好運！</div>
+            <button onclick="spinSlots()" class="px-8 py-3 rounded-xl bg-gradient-to-r from-pink-500 to-amber-400 text-slate-950 font-black text-sm">🎰 拉動拉桿 ($250)</button>
+          </div>
+        `;
+      }
+    }
+
+    function drawCard() { const vals = [2,3,4,5,6,7,8,9,10,10,10,10,11]; return vals[Math.floor(Math.random() * vals.length)]; }
+    function handSum(arr) { let s = arr.reduce((a,b) => a+b, 0), aces = arr.filter(v => v === 11).length; while (s > 21 && aces > 0) { s -= 10; aces--; } return s; }
+    window.bjStart = function() {
+      if (state.cash < bjBet) return showToast('現金不足 $500！');
+      updateCash(-bjBet);
+      bjPlayer = [drawCard(), drawCard()];
+      bjDealer = [drawCard()];
+      document.getElementById('bj-player').textContent = `${bjPlayer.join(' + ')} (${handSum(bjPlayer)})`;
+      document.getElementById('bj-dealer').textContent = `${bjDealer[0]} + ?`;
+      document.getElementById('bj-status').textContent = '請選擇要牌或停牌';
+    };
+    window.bjHit = function() {
+      if (!bjPlayer.length) return;
+      bjPlayer.push(drawCard());
+      const sum = handSum(bjPlayer);
+      document.getElementById('bj-player').textContent = `${bjPlayer.join(' + ')} (${sum})`;
+      if (sum > 21) { document.getElementById('bj-status').textContent = '💥 爆牌了！荷官獲勝'; bjPlayer = []; }
+    };
+    window.bjStand = function() {
+      if (!bjPlayer.length) return;
+      while (handSum(bjDealer) < 17) bjDealer.push(drawCard());
+      const p = handSum(bjPlayer), d = handSum(bjDealer);
+      document.getElementById('bj-dealer').textContent = `${bjDealer.join(' + ')} (${d})`;
+      if (d > 21 || p > d) { updateCash(bjBet * 2); document.getElementById('bj-status').textContent = '🎉 恭喜獲勝！贏得 $1,000！'; onCasinoWin(); }
+      else document.getElementById('bj-status').textContent = '荷官點數較高，再試一局！';
+      bjPlayer = [];
+    };
+    window.spinRoulette = function(choice) {
+      if (state.cash < 500) return showToast('現金不足 $500！');
+      updateCash(-500);
+      const num = Math.floor(Math.random() * 37);
+      const color = num === 0 ? 'GREEN' : (num % 2 === 0 ? 'BLACK' : 'RED');
+      const el = document.getElementById('rl-res');
+      if (choice === color) { const win = color === 'GREEN' ? 7000 : 1000; updateCash(win); el.textContent = `🎉 開出 ${num} (${color})！贏得 $${win.toLocaleString()}`; onCasinoWin(); }
+      else el.textContent = `開出 ${num} (${color})，未命中`;
+    };
+    window.spinSlots = function() {
+      if (state.cash < 250) return showToast('現金不足 $250！');
+      updateCash(-250);
+      const syms = ['🍒', '🍋', '💎', '7️⃣', '👑'];
+      const r1 = syms[Math.floor(Math.random() * syms.length)], r2 = syms[Math.floor(Math.random() * syms.length)], r3 = syms[Math.floor(Math.random() * syms.length)];
+      document.getElementById('slot-reels').textContent = `${r1} ${r2} ${r3}`;
+      if (r1 === r2 && r2 === r3) { updateCash(5000); document.getElementById('slot-msg').textContent = '🎊 JACKPOT 三連線大獎！贏得 $5,000！'; onCasinoWin(); }
+      else if (r1 === r2 || r2 === r3 || r1 === r3) { updateCash(500); document.getElementById('slot-msg').textContent = '✨ 雙連線小獎！贏得 $500！'; onCasinoWin(); }
+      else document.getElementById('slot-msg').textContent = '差一點點，再拉一次！';
+    };
+    function onCasinoWin() {
+      sfx.playChime(true);
+      if (state.chapter === 2 && !state.casinoWonOnce) { state.casinoWonOnce = true; advanceStory(3); }
+    }
+    window.buyArmor = function() {
+      if (state.cash < 450) return showToast('現金不足！');
+      updateCash(-450); state.armor = 100; updateVitalsUI(); sfx.playChime(true); showToast('🛡️ 已裝備重型防彈背心 (100%)');
+    };
+    window.buyWeapon = function(id) {
+      const w = WEAPONS[id]; if (!w) return;
+      if (!w.owned) { if (state.cash < w.price) return showToast('現金不足！'); updateCash(-w.price); w.owned = true; }
+      state.weaponIdx = id; updateWeaponUI(); sfx.playChime(true); openBuildingModal('AMMU');
+    };
+    window.upgradeVehicleTurbo = function() {
+      if (state.cash < 1500) return showToast('現金不足 $1,500！');
+      updateCash(-1500); vehicles[0].maxSpeed = 76; sfx.playChime(true); showToast('⚡ 已安裝 Stage-3 雙渦輪引擎！');
+    };
+    window.paintVehicle = function(hex) {
+      if (state.cash < 300) return showToast('現金不足 $300！');
+      updateCash(-300); vehicles[0].mesh.userData.paintMat.color.set(hex); sfx.playChime(true); showToast('🎨 已更換座駕金屬烤漆！');
+    };
+    window.advanceBankHeistStep = function() {
+      if (state.bankHeistStep === 0) {
+        state.bankHeistProgress += 35;
+        sfx.playChime(true);
+        if (state.bankHeistProgress >= 100) {
+          state.bankHeistStep = 1;
+          state.bankHeistProgress = 0;
+          triggerCrime(3, '駭入雷歐尼達中央銀行保全主機');
+          showToast('💻 第一階段完成！雷射保全網已關閉，開始鑽破金庫！');
+        }
+      } else if (state.bankHeistStep === 1) {
+        state.bankHeistProgress += 35;
+        sfx.playImpact(false);
+        if (state.bankHeistProgress >= 100) {
+          state.bankHeistStep = 2;
+          state.bankHeistProgress = 0;
+          triggerCrime(4, '熱熔鑽破聯邦儲備金庫大門');
+          showToast('🔥 第二階段完成！鈦合金金庫門已轟開，快裝袋黃金！');
+        }
+      } else if (state.bankHeistStep === 2) {
+        state.bankHeistProgress += 50;
+        sfx.playChime(true);
+        if (state.bankHeistProgress >= 100) {
+          state.bankHeistStep = 3;
+          state.bankHeistProgress = 100;
+          updateCash(5000000);
+          triggerCrime(5, '洗劫雷歐尼達中央銀行 $5,000,000 黃金');
+          showToast('💰 $5,000,000 黃金已全數裝袋！快做出最終抉擇！');
+        }
+      }
+      openBuildingModal('BANK');
+    };
+    window.triggerBankFinale = function() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+      exitBuildingToStreet();
+      playCutscene(5, true);
+    };
+    window.healAtShop = function() {
+      if (state.cash < 120) return showToast('現金不足！');
+      updateCash(-120); state.hp = 100; updateVitalsUI(); sfx.playChime(true); showToast('🍹 生命值已恢復至 100%！');
+    };
+    window.collectShopContract = function() {
+      updateCash(1200); sfx.playChime(true); showToast('💼 完成街區委託，獲得 $1,200！');
+    };
+    window.setStoryChoice = function(mode) {
+      state.storyChoice = mode;
+      if (mode === 'DEFIANT') { updateCash(1500); sfx.playChime(true); showToast('🔥 選擇「強硬反擊」！獲得幫派懸賞金 $1,500！'); }
+      else { state.armor = 100; updateVitalsUI(); sfx.playChime(true); showToast('🕵️ 選擇「暗中臥底」！獲得重型護甲 100%！'); }
+      openBuildingModal('CLUB');
+    };
+
+    // --------------------------------------------------------------------------
+    // 11. PAUSE MENU, CHEATS, VEHICLE SPAWNER, SAVE/LOAD & UNSTUCK
+    // --------------------------------------------------------------------------
+    function setPaused(flag) {
+      if (!state.started || state.inCutscene || state.inCredits) return;
+      state.paused = flag;
+      const overlay = document.getElementById('pause-overlay');
+      if (flag) {
+        overlay.classList.remove('hidden');
+        updateCheatButtonsUI();
+      } else {
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function updateCheatButtonsUI() {
+      ['godMode', 'superSpeed', 'onePunch', 'superCar'].forEach((k) => {
+        const lbl = document.getElementById(`lbl-${k}`);
+        if (lbl) {
+          lbl.textContent = state.cheats[k] ? '目前：✅ 已開啟' : '目前：關閉';
+          lbl.className = state.cheats[k] ? 'text-[10px] text-emerald-400 font-bold mt-0.5' : 'text-[10px] text-slate-400 mt-0.5';
+        }
+      });
+      const anyActive = Object.values(state.cheats).some(Boolean);
+      const badge = document.getElementById('godmode-badge');
+      if (anyActive) badge.classList.remove('hidden');
+      else badge.classList.add('hidden');
+    }
+
+    window.toggleCheatFlag = function(key) {
+      state.cheats[key] = !state.cheats[key];
+      if (key === 'godMode' && state.cheats.godMode) {
+        state.hp = 100;
+        state.armor = 100;
+        updateVitalsUI();
+      }
+      updateCheatButtonsUI();
+      sfx.playChime(state.cheats[key]);
+    };
+
+    window.spawnCheatVehicle = function(hexColor, carName, isCop = false, topSpeed = 72) {
+      if (state.locationMode !== 'EXTERIOR') exitBuildingToStreet();
+      if (state.inVehicle) exitVehicle();
+
+      const forwardX = -Math.sin(state.yaw);
+      const forwardZ = -Math.cos(state.yaw);
+      let spawnX = state.pos.x + forwardX * 4.5;
+      let spawnZ = state.pos.z + forwardZ * 4.5;
+      if (checkBuildingCollision(spawnX, spawnZ)) {
+        spawnX = state.pos.x;
+        spawnZ = state.pos.z;
+      }
+
+      const mesh = createSculptedCarMesh(hexColor, isCop);
+      mesh.position.set(spawnX, Y_ROAD, spawnZ);
+      const spawnYaw = state.yaw + Math.PI;
+      mesh.rotation.y = spawnYaw;
+      exteriorGroup.add(mesh);
+
+      const newVeh = {
+        mesh,
+        name: carName,
+        isCop,
+        isAircraft: false,
+        speed: 0,
+        maxSpeed: topSpeed,
+        yaw: spawnYaw,
+        pitch: 0,
+        roll: 0,
+        altitude: 0,
+        aiActive: false,
+        knockVx: 0,
+        knockVz: 0
+      };
+      vehicles.push(newVeh);
+
+      state.inVehicle = newVeh;
+      heroGroup.visible = false;
+      document.getElementById('vehicle-hud').classList.remove('hidden');
+      document.getElementById('onfoot-hint').classList.add('hidden');
+      document.getElementById('veh-name').textContent = newVeh.name;
+      document.getElementById('veh-alt-wrap').classList.add('hidden');
+      document.getElementById('veh-ctrl-hint').textContent = '[R] 電台兩首歌 • [SHIFT] 渦輪 • [F] 下車';
+
+      setPaused(false);
+      sfx.playChime(true);
+      showToast(`🏎️ 已召喚並坐進「${carName}」！(WASD 駕駛 • F 上下車)`);
+    };
+
+    window.spawnCheatAircraft = function(type = 'JET') {
+      if (state.locationMode !== 'EXTERIOR') exitBuildingToStreet();
+      if (state.inVehicle) exitVehicle();
+
+      const isJet = type === 'JET';
+      const planeName = isJet ? 'F-99 雷歐尼達超音速戰機' : '灣流 G650 私人商務噴射機';
+      const mesh = createSculptedAircraftMesh(isJet ? 0x38bdf8 : 0xf8fafc, isJet);
+      const spawnX = state.pos.x - Math.sin(state.yaw) * 6.5;
+      const spawnZ = state.pos.z - Math.cos(state.yaw) * 6.5;
+      const spawnYaw = state.yaw + Math.PI;
+      mesh.position.set(spawnX, 0.18, spawnZ);
+      mesh.rotation.y = spawnYaw;
+      exteriorGroup.add(mesh);
+
+      const newPlane = {
+        mesh,
+        name: planeName,
+        isCop: false,
+        isAircraft: true,
+        speed: 0,
+        maxSpeed: isJet ? 115 : 88,
+        yaw: spawnYaw,
+        pitch: 0,
+        roll: 0,
+        altitude: 0,
+        aiActive: false
+      };
+      vehicles.push(newPlane);
+
+      state.inVehicle = newPlane;
+      heroGroup.visible = false;
+      document.getElementById('vehicle-hud').classList.remove('hidden');
+      document.getElementById('onfoot-hint').classList.add('hidden');
+      document.getElementById('veh-name').textContent = newPlane.name;
+      document.getElementById('veh-alt-wrap').classList.remove('hidden');
+      document.getElementById('veh-ctrl-hint').textContent = '[W] 加速起飛 • [Q/空白鍵] 爬升 • [E] 俯衝 • [F] 離機';
+
+      setPaused(false);
+      sfx.playChime(true);
+      showToast(`✈️ 已召喚並登上「${planeName}」！(W 加速、Q/空白鍵拉升飛向天空)`);
+    };
+
+    window.saveGameProgress = function() {
+      state.savedSnapshot = {
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        hero: state.hero,
+        env: state.env,
+        cash: state.cash,
+        hp: state.hp,
+        armor: state.armor,
+        chapter: state.chapter,
+        freeRoamUnlocked: state.freeRoamUnlocked,
+        casinoWonOnce: state.casinoWonOnce,
+        storyChoice: state.storyChoice,
+        bankHeistStep: state.bankHeistStep,
+        pos: { x: state.pos.x, y: state.pos.y, z: state.pos.z },
+        yaw: state.yaw,
+        weaponsOwned: WEAPONS.map((w) => w.owned),
+        weaponIdx: state.weaponIdx,
+        cheats: { ...state.cheats }
+      };
+      const statusEl = document.getElementById('save-slot-status');
+      if (statusEl) statusEl.textContent = `已存檔 (${state.savedSnapshot.timestamp}) • $${state.cash.toLocaleString()}`;
+      sfx.playChime(true);
+      showToast(`💾 遊戲進度已儲存！(${state.savedSnapshot.timestamp})`);
+    };
+
+    window.loadGameProgress = function() {
+      if (!state.savedSnapshot) {
+        sfx.playChime(false);
+        return showToast('⚠️ 尚未有已儲存的進度，請先點擊「儲存目前進度」！');
+      }
+      const snap = state.savedSnapshot;
+      if (state.inVehicle) exitVehicle();
+      if (state.locationMode !== 'EXTERIOR') exitBuildingToStreet();
+
+      state.hero = snap.hero;
+      luciaRig.visible = state.hero === 'lucia';
+      jasonRig.visible = state.hero === 'jason';
+      document.getElementById('char-badge').textContent = state.hero.toUpperCase();
+
+      state.cash = snap.cash;
+      updateCash(0);
+      state.hp = snap.hp;
+      state.armor = snap.armor;
+      updateVitalsUI();
+
+      state.chapter = snap.chapter;
+      state.freeRoamUnlocked = snap.freeRoamUnlocked;
+      state.casinoWonOnce = snap.casinoWonOnce;
+      state.storyChoice = snap.storyChoice;
+      state.bankHeistStep = snap.bankHeistStep || 0;
+      snap.weaponsOwned.forEach((owned, i) => { if (WEAPONS[i]) WEAPONS[i].owned = owned; });
+      state.weaponIdx = snap.weaponIdx;
+      updateWeaponUI();
+
+      Object.assign(state.cheats, snap.cheats);
+      updateCheatButtonsUI();
+
+      state.wanted = 0;
+      state.searchZone = null;
+      updateWantedUI();
+
+      state.pos.set(snap.pos.x, Y_SIDEWALK, snap.pos.z);
+      state.yaw = snap.yaw;
+      heroGroup.position.copy(state.pos);
+      heroGroup.rotation.y = state.yaw;
+
+      const m = CHAPTER_MISSIONS[state.chapter - 1];
+      if (m && !state.freeRoamUnlocked) {
+        document.getElementById('mission-chapter').textContent = m.title;
+        document.getElementById('mission-objective').textContent = m.obj;
+      }
+
+      setPaused(false);
+      sfx.playChime(true);
+      showToast(`📂 已成功讀取 ${snap.timestamp} 的存檔！`);
+    };
+
+    window.unstuckPlayer = function() {
+      if (state.inVehicle) exitVehicle();
+      if (state.locationMode !== 'EXTERIOR') {
+        state.pos.set(0, Y_INTERIOR_FLOOR, 7.5);
+        heroGroup.position.copy(state.pos);
+        setPaused(false);
+        sfx.playChime(true);
+        return showToast('🆘 已脫離卡死，傳送至室內大廳中央！');
+      }
+      const nearestRoadX = Math.round(state.pos.x / BLOCK_PITCH) * BLOCK_PITCH + BLOCK_PITCH * 0.5;
+      const nearestRoadZ = Math.round(state.pos.z / BLOCK_PITCH) * BLOCK_PITCH + BLOCK_PITCH * 0.5;
+      state.pos.set(nearestRoadX, Y_SIDEWALK, nearestRoadZ);
+      state.camPitch = 0.24;
+      heroGroup.position.copy(state.pos);
+      heroGroup.visible = true;
+      setPaused(false);
+      sfx.playChime(true);
+      showToast('🆘 已脫離卡死，傳送至最近的安全十字路口！');
+    };
+
+    function applyCheatCode(rawCode) {
+      const code = (rawCode || '').trim().toUpperCase();
+      if (!code) return;
+      if (code === 'HESOYAM') {
+        state.hp = 100; state.armor = 100; updateVitalsUI();
+        updateCash(250000);
+        sfx.playChime(true);
+        showToast('💰 作弊碼生效：生命護甲全滿 + $250,000！');
+      } else if (code === 'SUPERMAN') {
+        state.cheats.godMode = true;
+        state.cheats.superSpeed = true;
+        state.cheats.onePunch = true;
+        state.cheats.superCar = true;
+        state.hp = 100; state.armor = 100; updateVitalsUI();
+        updateCheatButtonsUI();
+        sfx.playChime(true);
+        showToast('⚡ 作弊碼生效：全超能力已啟動！(空白鍵超級跳躍)');
+      } else if (code === 'SPAWNCAR') {
+        spawnCheatVehicle('#facc15', 'Pegassi Zentorno 黃金超跑', false, 80);
+      } else if (code === 'FLYJET') {
+        spawnCheatAircraft('JET');
+      } else if (code === 'LAWYERUP') {
+        clearWantedStars();
+        showToast('⭐ 作弊碼生效：通緝星星已全數清除！');
+      } else if (code === 'FULLCLIP') {
+        WEAPONS.forEach((w) => { w.owned = true; });
+        state.weaponIdx = 3;
+        updateWeaponUI();
+        sfx.playChime(true);
+        showToast('🔫 作弊碼生效：全武器已解鎖！');
+      } else {
+        sfx.playChime(false);
+        showToast('❌ 無效作弊碼（試試 HESOYAM / SUPERMAN / SPAWNCAR / FLYJET）');
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 12. COMBAT, VEHICLE/AIRCRAFT CONTROLS, GTA 5 CHARACTER SWITCH & RADIO [R]
+    // --------------------------------------------------------------------------
+    const bullets = [];
+    const bulletGeo = new THREE.SphereGeometry(0.14, 8, 8);
+    const bulletMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+    function fireWeapon() {
+      if (state.inCutscene || state.inCredits || state.paused || state.shootCooldown > 0) return;
+      const w = WEAPONS[state.weaponIdx];
+      state.shootCooldown = w.cooldown;
+      sfx.playShot(w.id);
+
+      const dir = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw)).normalize();
+      const bMesh = new THREE.Mesh(bulletGeo, bulletMat);
+      bMesh.position.set(state.pos.x, state.pos.y + 1.35, state.pos.z).addScaledVector(dir, 0.9);
+      scene.add(bMesh);
+      bullets.push({ mesh: bMesh, dir, life: 0.85, damage: state.cheats.onePunch ? 9999 : w.damage });
+
+      triggerCrime(1, '街頭開火違規');
+    }
+
+    function hitPedestrianWithVehicle(ped, speedAbs, carYaw) {
+      const impactDamage = state.cheats.onePunch ? 9999 : Math.round(speedAbs * 4.6);
+      ped.hp -= impactDamage;
+      ped.knockdownTimer = 1.4;
+      ped.vx = Math.sin(carYaw) * Math.min(24, speedAbs * 0.65);
+      ped.vz = Math.cos(carYaw) * Math.min(24, speedAbs * 0.65);
+      ped.mesh.rotation.z = Math.PI / 2;
+
+      sfx.playImpact(ped.hp <= 0 || speedAbs > 24);
+
+      if (ped.hp <= 0 && !ped.dead) {
+        ped.dead = true;
+        updateCash(250);
+        triggerCrime(ped.isCop ? 3 : 2, ped.isCop ? '開車撞擊 VCPD 警員' : '駕車撞擊路人');
+        showToast('💥 撞擊路人！獲得 $250（逃出紅圈即可消星）');
+      } else {
+        triggerCrime(1, '危險駕駛撞擊路人');
+      }
+    }
+
+    function switchCarRadioSong() {
+      sfx.init();
+      state.radioTrack = state.radioTrack === 1 ? 2 : 1;
+      const label = state.radioTrack === 1 ? '電台曲目 1 (Vice FM)' : '電台曲目 2 (Leonida Nights)';
+      document.getElementById('radio-label').textContent = `電台曲目 ${state.radioTrack}`;
+      document.getElementById('veh-radio-now').textContent = `📻 ${label}`;
+      sfx.playChime(true);
+      showToast(`📻 已切換至：${label}`);
+    }
+
+    let hintFadeTimeout = null;
+    function showAndAutoFadeHint() {
+      const hint = document.getElementById('onfoot-hint');
+      if (!hint) return;
+      hint.classList.remove('hidden');
+      hint.style.opacity = '1';
+      if (hintFadeTimeout) clearTimeout(hintFadeTimeout);
+      hintFadeTimeout = setTimeout(() => {
+        hint.style.opacity = '0';
+        setTimeout(() => {
+          if (hint.style.opacity === '0') hint.classList.add('hidden');
+        }, 1050);
+      }, 6500);
+    }
+
+    function toggleVehicle() {
+      if (state.locationMode !== 'EXTERIOR') return showToast('室內無法駕駛載具');
+      if (state.inVehicle) {
+        exitVehicle();
+      } else {
+        let nearest = null, bestD = 7.5;
+        vehicles.forEach((v) => {
+          const d = Math.hypot(v.mesh.position.x - state.pos.x, v.mesh.position.z - state.pos.z);
+          if (d < bestD) { bestD = d; nearest = v; }
+        });
+        if (nearest) {
+          state.inVehicle = nearest;
+          nearest.aiActive = false;
+          heroGroup.visible = false;
+          document.getElementById('vehicle-hud').classList.remove('hidden');
+          document.getElementById('onfoot-hint').classList.add('hidden');
+          document.getElementById('veh-name').textContent = nearest.name;
+          sfx.playChime(true);
+          if (nearest.isAircraft) {
+            document.getElementById('veh-alt-wrap').classList.remove('hidden');
+            document.getElementById('veh-ctrl-hint').textContent = '[W] 加速起飛 • [Q/空白鍵] 爬升 • [E] 俯衝 • [F] 離機';
+            showToast(`✈️ 已登機：${nearest.name}！(按 W 加速、Q 或空白鍵拉起機頭飛上天空)`);
+          } else {
+            document.getElementById('veh-alt-wrap').classList.add('hidden');
+            document.getElementById('veh-ctrl-hint').textContent = '[R] 電台兩首歌 • [SHIFT] 渦輪 • [F] 下車';
+            if (nearest.isCop) triggerCrime(2, '劫持 VCPD 警用巡邏車');
+          }
+        } else {
+          showToast('附近沒有可駕駛的車輛或飛機');
+        }
+      }
+    }
+
+    function exitVehicle() {
+      if (!state.inVehicle) return;
+      const v = state.inVehicle;
+      if (v.isAircraft && v.altitude > 6) {
+        showToast('🪂 高空跳傘安全降落！');
+      }
+      const exitDist = v.isAircraft ? 4.2 : 2.4;
+      let exitX = v.mesh.position.x - Math.cos(v.yaw) * exitDist;
+      let exitZ = v.mesh.position.z + Math.sin(v.yaw) * exitDist;
+      if (checkBuildingCollision(exitX, exitZ)) {
+        exitX = v.mesh.position.x;
+        exitZ = v.mesh.position.z;
+      }
+      state.pos.set(exitX, Y_SIDEWALK, exitZ);
+      state.yaw = v.yaw + Math.PI;
+      heroGroup.position.copy(state.pos);
+      heroGroup.rotation.y = state.yaw;
+      heroGroup.visible = true;
+      state.inVehicle = null;
+      document.getElementById('vehicle-hud').classList.add('hidden');
+      showAndAutoFadeHint();
+    }
+
+    function swapCharacter() {
+      if (state.charSwitchAnim || state.inCutscene || state.inCredits || state.paused) return;
+      if (state.locationMode !== 'EXTERIOR') exitBuildingToStreet();
+      if (state.inVehicle) exitVehicle();
+
+      const currentHero = state.hero;
+      const targetHero = currentHero === 'lucia' ? 'jason' : 'lucia';
+
+      state.charStates[currentHero].pos.copy(state.pos);
+      state.charStates[currentHero].yaw = state.yaw;
+
+      const targetData = state.charStates[targetHero];
+      sfx.playChime(true);
+
+      state.charSwitchAnim = {
+        t: 0,
+        duration: 2.1,
+        swapped: false,
+        targetHero,
+        fromPos: state.pos.clone(),
+        toPos: targetData.pos.clone(),
+        toYaw: targetData.yaw,
+        startCam: camera.position.clone(),
+        skyFrom: new THREE.Vector3(state.pos.x, 165, state.pos.z + 18),
+        skyTo: new THREE.Vector3(targetData.pos.x, 165, targetData.pos.z + 18)
+      };
+    }
+
+    // --------------------------------------------------------------------------
+    // 13. INTERACTIVE 5200M GPS WORLD MAP, WAYPOINTS & CORNER RADAR
+    // --------------------------------------------------------------------------
+    const WORLD_LANDMARKS = [
+      { id: 'CLUB', name: '罪惡之夜夜總會 (Vice Nights)', x: 0, z: 22, color: '#d946ef', icon: '💃' },
+      { id: 'CASINO', name: '星光皇宮大賭場 (Starlight Casino)', x: 204, z: 158, color: '#f43f5e', icon: '🎰' },
+      { id: 'GARAGE', name: '霓虹超跑改車廠 (Neon Customs)', x: -204, z: -114, color: '#06b6d4', icon: '🏎️' },
+      { id: 'AMMU', name: '武裝國度軍火庫 (Ammu-Nation)', x: 0, z: -250, color: '#f59e0b', icon: '🔫' },
+      { id: 'BANK', name: '雷歐尼達中央銀行 (Leonida Bank)', x: -272, z: 294, color: '#facc15', icon: '🏦' },
+      { id: 'AIRPORT', name: '雷歐尼達國際機場 (LIA Airport)', x: -450, z: -640, color: '#38bdf8', icon: '✈️' },
+      { id: 'BEACH', name: '邁阿密海濱沙灘 (Ocean Beach)', x: 1180, z: 120, color: '#fde047', icon: '🏖️' },
+      { id: 'PORT', name: '罪惡貨櫃港區 (Vice Port Docks)', x: 420, z: -1150, color: '#60a5fa', icon: '⚓' },
+      { id: 'HILLS', name: '夕陽豪宅山莊 (Sunset Hills)', x: -1100, z: -320, color: '#a855f7', icon: '🏰' }
+    ];
+
+    window.setMapWaypoint = function(wx, wz, label = '自訂 GPS 導航標點') {
+      state.mapWaypoint = { x: Math.round(wx), z: Math.round(wz), label };
+      const dist = Math.round(Math.hypot(wx - state.pos.x, wz - state.pos.z));
+      const statusEl = document.getElementById('waypoint-status');
+      const tpBtn = document.getElementById('btn-tp-waypoint');
+      if (statusEl) statusEl.textContent = `${label} (${state.mapWaypoint.x}m, ${state.mapWaypoint.z}m) • 距離 ${dist}m`;
+      if (tpBtn) tpBtn.classList.remove('hidden');
+      sfx.playChime(true);
+      renderFullWorldMap();
+      showToast(`📍 已設定 GPS 導航標點：${label} (${dist}m)`);
+    };
+
+    function clearMapWaypoint() {
+      state.mapWaypoint = null;
+      const statusEl = document.getElementById('waypoint-status');
+      const tpBtn = document.getElementById('btn-tp-waypoint');
+      if (statusEl) statusEl.textContent = '尚未設定標點（點擊地圖或下方地標）';
+      if (tpBtn) tpBtn.classList.add('hidden');
+      renderFullWorldMap();
+    }
+
+    function teleportToMapWaypoint() {
+      if (!state.mapWaypoint) return;
+      if (state.locationMode !== 'EXTERIOR') exitBuildingToStreet();
+      if (state.inVehicle) exitVehicle();
+      const targetX = Math.round(state.mapWaypoint.x / BLOCK_PITCH) * BLOCK_PITCH + BLOCK_PITCH * 0.5;
+      const targetZ = Math.round(state.mapWaypoint.z / BLOCK_PITCH) * BLOCK_PITCH + BLOCK_PITCH * 0.5;
+      state.pos.set(targetX, Y_SIDEWALK, targetZ);
+      heroGroup.position.copy(state.pos);
+      document.getElementById('worldmap-overlay').classList.add('hidden');
+      sfx.playChime(true);
+      showToast(`⚡ 已快速傳送至「${state.mapWaypoint.label}」附近！`);
+    }
+
+    function initWorldMapUI() {
+      const listEl = document.getElementById('landmark-list');
+      if (listEl) {
+        listEl.innerHTML = WORLD_LANDMARKS.map((lm) => `
+          <button onclick="setMapWaypoint(${lm.x}, ${lm.z}, '${lm.name}')" class="w-full px-3 py-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-between text-left transition">
+            <span class="font-bold text-slate-100">${lm.icon} ${lm.name}</span>
+            <span class="font-hud text-[10px] text-cyan-300">導航 ➔</span>
+          </button>
+        `).join('');
+      }
+
+      const fc = document.getElementById('fullmap-canvas');
+      if (fc) {
+        fc.addEventListener('mousemove', (e) => {
+          const rect = fc.getBoundingClientRect();
+          const nx = (e.clientX - rect.left) / rect.width;
+          const nz = (e.clientY - rect.top) / rect.height;
+          const wx = Math.round(nx * 5200 - 2600);
+          const wz = Math.round(nz * 5200 - 2600);
+          const coordEl = document.getElementById('map-cursor-coords');
+          if (coordEl) coordEl.textContent = `X: ${wx}m, Z: ${wz}m`;
+        });
+        fc.addEventListener('click', (e) => {
+          const rect = fc.getBoundingClientRect();
+          const nx = (e.clientX - rect.left) / rect.width;
+          const nz = (e.clientY - rect.top) / rect.height;
+          const wx = nx * 5200 - 2600;
+          const wz = nz * 5200 - 2600;
+          setMapWaypoint(wx, wz, '自訂 GPS 導航標點');
+        });
+      }
+      document.getElementById('btn-clear-waypoint')?.addEventListener('click', clearMapWaypoint);
+      document.getElementById('btn-tp-waypoint')?.addEventListener('click', teleportToMapWaypoint);
+    }
+
+    const radarCanvas = document.getElementById('radar-canvas');
+    const rCtx = radarCanvas.getContext('2d');
+
+    function renderRadar() {
+      const w = radarCanvas.width, h = radarCanvas.height;
+      const cx = w / 2, cy = h / 2;
+      rCtx.clearRect(0, 0, w, h);
+      rCtx.fillStyle = '#0f1624';
+      rCtx.fillRect(0, 0, w, h);
+
+      const scale = 0.85;
+      rCtx.save();
+      rCtx.translate(cx, cy);
+      rCtx.rotate(state.camYaw);
+
+      rCtx.strokeStyle = '#334155';
+      rCtx.lineWidth = 10;
+      const gx0 = Math.floor((state.pos.x - 140) / BLOCK_PITCH) * BLOCK_PITCH;
+      const gz0 = Math.floor((state.pos.z - 140) / BLOCK_PITCH) * BLOCK_PITCH;
+      for (let x = gx0; x <= state.pos.x + 140; x += BLOCK_PITCH) {
+        const rx = (x + BLOCK_PITCH * 0.5 - state.pos.x) * scale;
+        rCtx.beginPath(); rCtx.moveTo(rx, -120); rCtx.lineTo(rx, 120); rCtx.stroke();
+      }
+      for (let z = gz0; z <= state.pos.z + 140; z += BLOCK_PITCH) {
+        const rz = (z + BLOCK_PITCH * 0.5 - state.pos.z) * scale;
+        rCtx.beginPath(); rCtx.moveTo(-120, rz); rCtx.lineTo(120, rz); rCtx.stroke();
+      }
+
+      if (state.wanted > 0 && state.searchZone) {
+        const sx = (state.searchZone.x - state.pos.x) * scale;
+        const sz = (state.searchZone.z - state.pos.z) * scale;
+        const sr = state.searchZone.radius * scale;
+        rCtx.beginPath();
+        rCtx.arc(sx, sz, sr, 0, Math.PI * 2);
+        rCtx.fillStyle = 'rgba(239, 68, 68, 0.28)';
+        rCtx.fill();
+        rCtx.lineWidth = 2.5;
+        rCtx.strokeStyle = '#ef4444';
+        rCtx.stroke();
+      }
+
+      if (state.mapWaypoint) {
+        const wx = (state.mapWaypoint.x - state.pos.x) * scale;
+        const wz = (state.mapWaypoint.z - state.pos.z) * scale;
+        rCtx.save();
+        rCtx.strokeStyle = '#c084fc';
+        rCtx.lineWidth = 3;
+        rCtx.setLineDash([6, 4]);
+        rCtx.beginPath();
+        rCtx.moveTo(0, 0);
+        rCtx.lineTo(wx, wz);
+        rCtx.stroke();
+        rCtx.restore();
+
+        const ang = Math.atan2(wz, wx);
+        const distPx = Math.hypot(wx, wz);
+        const clampedD = Math.min(78, distPx);
+        rCtx.fillStyle = '#d946ef';
+        rCtx.beginPath();
+        rCtx.arc(Math.cos(ang) * clampedD, Math.sin(ang) * clampedD, 5, 0, Math.PI * 2);
+        rCtx.fill();
+      }
+
+      const m = CHAPTER_MISSIONS[state.chapter - 1];
+      if (m && !state.freeRoamUnlocked) {
+        const mx = Math.max(-78, Math.min(78, (m.target.x - state.pos.x) * scale));
+        const mz = Math.max(-78, Math.min(78, (m.target.z - state.pos.z) * scale));
+        rCtx.fillStyle = '#facc15';
+        rCtx.beginPath();
+        rCtx.arc(mx, mz, 5, 0, Math.PI * 2);
+        rCtx.fill();
+      }
+
+      rCtx.restore();
+
+      rCtx.fillStyle = '#ffffff';
+      rCtx.beginPath();
+      rCtx.moveTo(cx, cy - 6);
+      rCtx.lineTo(cx + 4.5, cy + 5);
+      rCtx.lineTo(cx, cy + 2.5);
+      rCtx.lineTo(cx - 4.5, cy + 5);
+      rCtx.closePath();
+      rCtx.fill();
+    }
+
+    function renderFullWorldMap() {
+      const fc = document.getElementById('fullmap-canvas');
+      if (!fc) return;
+      const ctx = fc.getContext('2d');
+      const W = fc.width, H = fc.height;
+      const toMap = (v) => ((v + 2600) / 5200) * W;
+
+      ctx.fillStyle = '#0c1524';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = '#1b263b';
+      ctx.fillRect(toMap(-2600), toMap(-2600), toMap(950) - toMap(-2600), toMap(2600) - toMap(-2600));
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(toMap(-950), toMap(-950), toMap(950) - toMap(-950), toMap(950) - toMap(-950));
+      ctx.fillStyle = '#291d3a';
+      ctx.fillRect(toMap(-950), toMap(950), toMap(950) - toMap(-950), toMap(2600) - toMap(950));
+      ctx.fillStyle = '#17253a';
+      ctx.fillRect(toMap(-950), toMap(-2600), toMap(950) - toMap(-950), toMap(-950) - toMap(-2600));
+
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(toMap(950), toMap(-2600), toMap(1150) - toMap(950), H);
+      ctx.fillStyle = '#0369a1';
+      ctx.fillRect(toMap(1150), toMap(-2600), W - toMap(1150), H);
+
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(toMap(-650), toMap(-900), toMap(-250) - toMap(-650), toMap(-380) - toMap(-900));
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(toMap(-495), toMap(-860));
+      ctx.lineTo(toMap(-495), toMap(-420));
+      ctx.stroke();
+
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2.5;
+      [-1800, -1200, -600, 0, 600].forEach((coord) => {
+        const p = toMap(coord);
+        ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, H); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(toMap(1100), p); ctx.stroke();
+      });
+
+      ctx.font = 'bold 11px Inter, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.48)';
+      ctx.fillText('夕陽山莊 SUNSET HILLS', toMap(-2350), toMap(-150));
+      ctx.fillText('罪惡港區 VICE PORT', toMap(-320), toMap(-1850));
+      ctx.fillText('金融中心 DOWNTOWN', toMap(-360), toMap(120));
+      ctx.fillText('小哈瓦那 LITTLE HAVANA', toMap(-420), toMap(1750));
+      ctx.fillText('海濱大道 OCEAN DRIVE', toMap(420), toMap(450));
+      ctx.fillText('大西洋 OCEAN', toMap(1550), toMap(0));
+
+      if (state.wanted > 0 && state.searchZone) {
+        const sx = toMap(state.searchZone.x);
+        const sz = toMap(state.searchZone.z);
+        const sr = (state.searchZone.radius / 5200) * W;
+        ctx.beginPath();
+        ctx.arc(sx, sz, Math.max(12, sr), 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
+        ctx.fill();
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      if (state.mapWaypoint) {
+        const px = toMap(state.pos.x);
+        const pz = toMap(state.pos.z);
+        const wx = toMap(state.mapWaypoint.x);
+        const wz = toMap(state.mapWaypoint.z);
+        ctx.save();
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.moveTo(px, pz);
+        ctx.lineTo(wx, wz);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#d946ef';
+        ctx.beginPath();
+        ctx.arc(wx, wz, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      WORLD_LANDMARKS.forEach((lm) => {
+        const lx = toMap(lm.x);
+        const lz = toMap(lm.z);
+        ctx.fillStyle = lm.color;
+        ctx.beginPath();
+        ctx.arc(lx, lz, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.fillText(lm.name.split(' ')[0], lx + 7, lz + 3);
+      });
+
+      const m = CHAPTER_MISSIONS[state.chapter - 1];
+      if (m && !state.freeRoamUnlocked) {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(toMap(m.target.x), toMap(m.target.z), 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const plX = toMap(state.pos.x);
+      const plZ = toMap(state.pos.z);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(plX, plZ, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // --------------------------------------------------------------------------
+    // 14. MAIN SIMULATION & RENDER LOOP (60 FPS)
+    // --------------------------------------------------------------------------
+    const clock = new THREE.Clock();
+
+    function getBuildingHeightAt(gx, gz) {
+      if (isAirportZone(gx, gz)) return 0;
+      const cx = gx * BLOCK_PITCH;
+      const cz = gz * BLOCK_PITCH;
+      const hash = Math.abs(gx * 73856093 ^ gz * 19349663);
+      const override = LANDMARK_OVERRIDES[`${gx},${gz}`];
+      const distFromCore = Math.hypot(cx, cz);
+      const isSupertall = (override && (override.specialType === 'SUPERTALL' || override.specialType === 'BANK_TOWER' || override.specialType === 'TWIN_TOWER')) || (distFromCore < 420 && hash % 6 === 0);
+      const baseH = isSupertall
+        ? (118 + (hash % 68))
+        : (distFromCore < 550 ? (34 + (hash % 54)) : (22 + (hash % 36)));
+      return Y_FOUNDATION + baseH + (isSupertall ? 50 : 2);
+    }
+
+    function checkBuildingCollision(nx, nz, altitude = 0) {
+      if (state.locationMode !== 'EXTERIOR') {
+        return Math.abs(nx) > 12.6 || Math.abs(nz) > 12.6;
+      }
+      const gx = Math.round(nx / BLOCK_PITCH);
+      const gz = Math.round(nz / BLOCK_PITCH);
+      if (isAirportZone(gx, gz)) return false;
+      const bTop = getBuildingHeightAt(gx, gz);
+      if (altitude > bTop) return false;
+      const cx = gx * BLOCK_PITCH;
+      const cz = gz * BLOCK_PITCH;
+      return Math.abs(nx - cx) < 19.6 && Math.abs(nz - cz) < 19.6;
+    }
+
+    function updateSimulation(dt) {
+      if (state.paused) return;
+      if (state.shootCooldown > 0) state.shootCooldown -= dt;
+
+      let speedKmh = 0;
+      if (state.started && !state.inCutscene && !state.inCredits && !state.charSwitchAnim) {
+        if (state.inVehicle) {
+          const v = state.inVehicle;
+          if (v.isAircraft) {
+            const throttle = state.keys.up ? 44 : (state.keys.down ? -28 : 0);
+            const boost = (state.keys.shift || state.cheats.superCar) ? 1.45 : 1.0;
+            v.speed += throttle * dt;
+            v.speed *= Math.pow(0.988, dt * 60);
+            v.speed = Math.max(0, Math.min(v.maxSpeed * boost, v.speed));
+
+            const turnInput = (state.keys.left ? 1 : 0) - (state.keys.right ? 1 : 0);
+            v.yaw += turnInput * 1.45 * dt;
+            v.roll = THREE.MathUtils.lerp(v.roll || 0, -turnInput * 0.55, Math.min(1, dt * 6));
+
+            const pitchInput = (state.keys.pitchUp ? 1 : 0) - (state.keys.pitchDown ? 1 : 0);
+            const autoLift = v.speed > 26 && pitchInput === 0 ? 0.14 : 0;
+            const targetPitch = (pitchInput * 0.58) + autoLift;
+            v.pitch = THREE.MathUtils.lerp(v.pitch || 0, targetPitch, Math.min(1, dt * 5));
+
+            if (v.speed > 22 || v.altitude > 0.2) {
+              v.altitude = Math.max(0, Math.min(550, v.altitude + Math.sin(v.pitch) * v.speed * dt * 1.25));
+            }
+            if (v.altitude <= 0.05) {
+              v.altitude = 0;
+              v.pitch = Math.max(0, v.pitch);
+              v.roll = 0;
+            }
+
+            const horizSpeed = Math.cos(v.pitch) * v.speed;
+            const nx = v.mesh.position.x + Math.sin(v.yaw) * horizSpeed * dt;
+            const nz = v.mesh.position.z + Math.cos(v.yaw) * horizSpeed * dt;
+            const hitBldg = checkBuildingCollision(nx, nz, v.altitude);
+            if (!hitBldg) {
+              v.mesh.position.x = nx;
+              v.mesh.position.z = nz;
+            } else {
+              const bounceX = v.mesh.position.x - Math.sin(v.yaw) * Math.max(2.4, Math.abs(horizSpeed) * dt * 2.5);
+              const bounceZ = v.mesh.position.z - Math.cos(v.yaw) * Math.max(2.4, Math.abs(horizSpeed) * dt * 2.5);
+              if (!checkBuildingCollision(bounceX, bounceZ, v.altitude)) {
+                v.mesh.position.x = bounceX;
+                v.mesh.position.z = bounceZ;
+              }
+              v.speed *= -0.35;
+              v.yaw += 0.28;
+              v.roll = (v.roll >= 0 ? -0.45 : 0.45);
+              v.pitch = Math.max(-0.2, v.pitch * 0.4);
+              sfx.playImpact(true);
+              showToast('💥 飛機撞擊建築物！機身發生物理反彈，請拉高飛行高度！');
+            }
+            v.mesh.position.y = 0.18 + v.altitude;
+            v.mesh.rotation.order = 'YXZ';
+            v.mesh.rotation.y = v.yaw;
+            v.mesh.rotation.x = -v.pitch;
+            v.mesh.rotation.z = v.roll;
+
+            state.pos.set(v.mesh.position.x, Y_SIDEWALK + v.altitude, v.mesh.position.z);
+            state.yaw = v.yaw + Math.PI;
+            speedKmh = Math.round(v.speed * 6.5);
+            document.getElementById('veh-speed').textContent = speedKmh;
+            document.getElementById('veh-alt').textContent = Math.round(v.altitude);
+          } else {
+            const accel = state.keys.up ? 36 : (state.keys.down ? -26 : 0);
+            const boost = (state.keys.shift || state.cheats.superCar) ? 1.55 : 1.0;
+            v.speed += accel * dt;
+            v.speed *= Math.pow(0.96, dt * 60);
+            v.speed = Math.max(-18, Math.min(v.maxSpeed * boost, v.speed));
+
+            const steer = (state.keys.left ? 1 : 0) - (state.keys.right ? 1 : 0);
+            if (Math.abs(v.speed) > 0.5) v.yaw += steer * 2.1 * dt * Math.sign(v.speed);
+
+            const nx = v.mesh.position.x + Math.sin(v.yaw) * v.speed * dt;
+            const nz = v.mesh.position.z + Math.cos(v.yaw) * v.speed * dt;
+            if (!checkBuildingCollision(nx, nz)) {
+              v.mesh.position.x = nx;
+              v.mesh.position.z = nz;
+            } else {
+              v.speed *= -0.35;
+              sfx.playImpact(false);
+            }
+
+            v.mesh.rotation.y = v.yaw;
+            v.mesh.userData.wheels.forEach((w) => { w.rotation.x += v.speed * dt * 2.2; });
+
+            state.pos.set(v.mesh.position.x, Y_SIDEWALK, v.mesh.position.z);
+            state.yaw = v.yaw + Math.PI;
+            speedKmh = Math.round(Math.abs(v.speed) * 3.8);
+            document.getElementById('veh-speed').textContent = speedKmh;
+          }
+        } else {
+          let moveF = (state.keys.up ? 1 : 0) - (state.keys.down ? 1 : 0);
+          let moveR = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+          if (moveF !== 0 || moveR !== 0) {
+            const forward = new THREE.Vector3(-Math.sin(state.camYaw), 0, -Math.cos(state.camYaw));
+            const right = new THREE.Vector3(Math.cos(state.camYaw), 0, -Math.sin(state.camYaw));
+            const moveVec = new THREE.Vector3().addScaledVector(forward, moveF).addScaledVector(right, moveR).normalize();
+
+            const speedMult = state.cheats.superSpeed ? 2.4 : 1.0;
+            const runSpeed = (state.keys.shift ? 9.5 : 5.4) * speedMult;
+            const nx = state.pos.x + moveVec.x * runSpeed * dt;
+            const nz = state.pos.z + moveVec.z * runSpeed * dt;
+            if (!checkBuildingCollision(nx, state.pos.z)) state.pos.x = nx;
+            if (!checkBuildingCollision(state.pos.x, nz)) state.pos.z = nz;
+
+            const targetYaw = Math.atan2(moveVec.x, moveVec.z);
+            let diff = targetYaw - state.yaw;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            state.yaw += diff * Math.min(1, dt * 14);
+
+            state.walkCycle += dt * (state.keys.shift ? 13 : 8.5);
+            state.footstepTimer += dt;
+            if (state.footstepTimer > 0.36) { state.footstepTimer = 0; sfx.playFootstep(); }
+            animateHuman(getActiveHeroRig(), state.walkCycle, state.keys.shift ? 1.2 : 0.85);
+          } else {
+            if (state.isDraggingCam) {
+              const targetFaceYaw = state.camYaw + Math.PI;
+              let diff = targetFaceYaw - state.yaw;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              state.yaw += diff * Math.min(1, dt * 14);
+            }
+            animateHuman(getActiveHeroRig(), 0, 0);
+          }
+
+          const baseFloorY = state.locationMode === 'EXTERIOR' ? Y_SIDEWALK : Y_INTERIOR_FLOOR;
+          if (state.keys.space && state.pos.y <= baseFloorY + 0.02) {
+            state.vy = state.cheats.superSpeed ? 18 : 6.5;
+          }
+          state.pos.y += state.vy * dt;
+          if (state.pos.y > baseFloorY) {
+            state.vy -= 22 * dt;
+          } else {
+            state.pos.y = baseFloorY;
+            state.vy = 0;
+          }
+
+          heroGroup.position.copy(state.pos);
+          heroGroup.rotation.y = state.yaw;
+        }
+      }
+
+      if (state.locationMode === 'EXTERIOR') {
+        document.getElementById('hud-location').textContent = getDistrictName(state.pos.x, state.pos.z);
+
+        for (let i = 0; i < vehicles.length; i++) {
+          const v = vehicles[i];
+          if (v.isAircraft) continue;
+
+          if (v.aiActive && v !== state.inVehicle) {
+            const moveStep = v.speed * dt;
+            if (v.axis === 'NS') {
+              v.mesh.position.z += v.dir * moveStep;
+              if (v.mesh.position.z > 850) v.mesh.position.z = -850;
+              if (v.mesh.position.z < -850) v.mesh.position.z = 850;
+            } else {
+              v.mesh.position.x += v.dir * moveStep;
+              if (v.mesh.position.x > 850) v.mesh.position.x = -850;
+              if (v.mesh.position.x < -850) v.mesh.position.x = 850;
+            }
+            v.mesh.userData.wheels?.forEach((w) => { w.rotation.x += moveStep * 1.4; });
+          }
+
+          if (v.knockVx || v.knockVz) {
+            const nx = v.mesh.position.x + (v.knockVx || 0) * dt;
+            const nz = v.mesh.position.z + (v.knockVz || 0) * dt;
+            if (!checkBuildingCollision(nx, nz)) {
+              v.mesh.position.x = nx;
+              v.mesh.position.z = nz;
+            }
+            v.knockVx = (v.knockVx || 0) * Math.pow(0.08, dt);
+            v.knockVz = (v.knockVz || 0) * Math.pow(0.08, dt);
+            if (Math.hypot(v.knockVx, v.knockVz) < 0.2) {
+              v.knockVx = 0;
+              v.knockVz = 0;
+            }
+          }
+        }
+
+        for (let i = 0; i < vehicles.length; i++) {
+          const a = vehicles[i];
+          if (a.isAircraft) continue;
+          for (let j = i + 1; j < vehicles.length; j++) {
+            const b = vehicles[j];
+            if (b.isAircraft) continue;
+
+            const dx = b.mesh.position.x - a.mesh.position.x;
+            const dz = b.mesh.position.z - a.mesh.position.z;
+            const dist = Math.hypot(dx, dz);
+            const minSep = 3.65;
+
+            if (dist > 0.001 && dist < minSep) {
+              const nx = dx / dist;
+              const nz = dz / dist;
+              const overlap = (minSep - dist) * 0.52;
+
+              if (!checkBuildingCollision(a.mesh.position.x - nx * overlap, a.mesh.position.z - nz * overlap)) {
+                a.mesh.position.x -= nx * overlap;
+                a.mesh.position.z -= nz * overlap;
+              }
+              if (!checkBuildingCollision(b.mesh.position.x + nx * overlap, b.mesh.position.z + nz * overlap)) {
+                b.mesh.position.x += nx * overlap;
+                b.mesh.position.z += nz * overlap;
+              }
+
+              const vax = Math.sin(a.yaw) * a.speed + (a.knockVx || 0);
+              const vaz = Math.cos(a.yaw) * a.speed + (a.knockVz || 0);
+              const vbx = Math.sin(b.yaw) * b.speed + (b.knockVx || 0);
+              const vbz = Math.cos(b.yaw) * b.speed + (b.knockVz || 0);
+              const relVel = (vbx - vax) * nx + (vbz - vaz) * nz;
+
+              if (relVel < 0) {
+                const impulse = -relVel * 0.85;
+                a.knockVx = (a.knockVx || 0) - nx * impulse;
+                a.knockVz = (a.knockVz || 0) - nz * impulse;
+                b.knockVx = (b.knockVx || 0) + nx * impulse;
+                b.knockVz = (b.knockVz || 0) + nz * impulse;
+
+                a.speed *= 0.68;
+                b.speed *= 0.68;
+                b.yaw += (nx * Math.cos(b.yaw) - nz * Math.sin(b.yaw)) * 0.14;
+                b.mesh.rotation.y = b.yaw;
+
+                if (a === state.inVehicle || b === state.inVehicle) {
+                  const otherCar = a === state.inVehicle ? b : a;
+                  if (impulse > 5.5) {
+                    sfx.playImpact(impulse > 16);
+                    if (otherCar.isCop && impulse > 8) {
+                      triggerCrime(2, '駕車衝撞 VCPD 警車');
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        pedestrians.forEach((ped) => {
+          if (state.inVehicle && !state.inVehicle.isAircraft && !ped.dead && ped.knockdownTimer <= 0) {
+            const vSpeedAbs = Math.abs(state.inVehicle.speed);
+            if (vSpeedAbs > 5.5) {
+              const hitDist = Math.hypot(
+                ped.mesh.position.x - state.inVehicle.mesh.position.x,
+                ped.mesh.position.z - state.inVehicle.mesh.position.z
+              );
+              if (hitDist < 2.25) {
+                hitPedestrianWithVehicle(ped, vSpeedAbs, state.inVehicle.yaw);
+              }
+            }
+          }
+
+          if (ped.knockdownTimer > 0) {
+            ped.knockdownTimer -= dt;
+            const kx = ped.mesh.position.x + ped.vx * dt;
+            const kz = ped.mesh.position.z + ped.vz * dt;
+            if (!checkBuildingCollision(kx, kz)) {
+              ped.mesh.position.x = kx;
+              ped.mesh.position.z = kz;
+            }
+            ped.vx *= Math.pow(0.88, dt * 60);
+            ped.vz *= Math.pow(0.88, dt * 60);
+            if (!ped.dead && ped.knockdownTimer <= 0) ped.mesh.rotation.z = 0;
+            return;
+          }
+
+          if (ped.dead) return;
+          const [tx, tz] = getSidewalkCornerCoords(ped.gx, ped.gz, ped.targetCorner);
+          const dx = tx - ped.mesh.position.x;
+          const dz = tz - ped.mesh.position.z;
+          const distToCorner = Math.hypot(dx, dz);
+
+          if (distToCorner < 0.65) {
+            ped.targetCorner = (ped.targetCorner + 1) % 4;
+          } else {
+            ped.yaw = Math.atan2(dx, dz);
+            ped.mesh.position.x += (dx / distToCorner) * 1.65 * dt;
+            ped.mesh.position.z += (dz / distToCorner) * 1.65 * dt;
+          }
+          ped.mesh.rotation.y = ped.yaw;
+          ped.cycle += dt * 6;
+          animateHuman(ped.mesh, ped.cycle, 0.55);
+        });
+
+        let pIdx = 0, nearestDoor = null, bestDoorDist = 4.2;
+        allEnterableDoors.forEach((d) => {
+          const dist = Math.hypot(d.doorX - state.pos.x, d.doorZ - state.pos.z);
+          if (dist < 130 && pIdx < portalPool.length) {
+            const p = portalPool[pIdx++];
+            p.group.visible = true;
+            p.group.position.set(d.doorX, 0, d.doorZ);
+            p.ring.material.color.setHex(d.accent);
+            p.beam.material.color.setHex(d.accent);
+          }
+          if (dist < bestDoorDist) { bestDoorDist = dist; nearestDoor = d; }
+        });
+        for (; pIdx < portalPool.length; pIdx++) portalPool[pIdx].group.visible = false;
+
+        const promptEl = document.getElementById('action-prompt');
+        if (nearestDoor && !state.inVehicle) {
+          promptEl.classList.remove('hidden');
+          document.getElementById('prompt-text').textContent = `進入 ${nearestDoor.name}`;
+          currentContextFn = () => enterBuilding(nearestDoor);
+        } else {
+          promptEl.classList.add('hidden');
+          currentContextFn = null;
+        }
+      } else {
+        interiorSpinners.forEach((sp) => { sp.rotation.y += dt * 0.65; });
+        let nearestInt = null, bestD = 3.6;
+        interiorInteractables.forEach((item) => {
+          const d = Math.hypot(item.x - state.pos.x, item.z - state.pos.z);
+          if (d < bestD) { bestD = d; nearestInt = item; }
+        });
+        const promptEl = document.getElementById('action-prompt');
+        if (nearestInt) {
+          promptEl.classList.remove('hidden');
+          document.getElementById('prompt-text').textContent = nearestInt.label;
+          currentContextFn = nearestInt.actionFn;
+        } else {
+          promptEl.classList.add('hidden');
+          currentContextFn = null;
+        }
+      }
+
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.life -= dt;
+        b.mesh.position.addScaledVector(b.dir, 75 * dt);
+        pedestrians.forEach((ped) => {
+          if (!ped.dead && Math.hypot(ped.mesh.position.x - b.mesh.position.x, ped.mesh.position.z - b.mesh.position.z) < 0.9) {
+            ped.hp -= b.damage;
+            b.life = 0;
+            if (ped.hp <= 0) {
+              ped.dead = true;
+              ped.mesh.rotation.z = Math.PI / 2;
+              updateCash(180);
+              triggerCrime(ped.isCop ? 3 : 2, ped.isCop ? '襲擊 VCPD 警員' : '街頭傷害路人');
+            }
+          }
+        });
+        if (b.life <= 0) { scene.remove(b.mesh); bullets.splice(i, 1); }
+      }
+
+      if (state.wanted > 0 && state.searchZone) {
+        const distFromCrime = Math.hypot(state.pos.x - state.searchZone.x, state.pos.z - state.searchZone.z);
+        if (distFromCrime > state.searchZone.radius) {
+          state.searchZone.evadeProgress += dt;
+          if (state.searchZone.evadeProgress >= 5.5) clearWantedStars();
+        } else {
+          state.searchZone.evadeProgress = Math.max(0, state.searchZone.evadeProgress - dt * 0.5);
+        }
+        updateWantedUI();
+      }
+
+      if (state.mapWaypoint) {
+        const wpDist = Math.round(Math.hypot(state.mapWaypoint.x - state.pos.x, state.mapWaypoint.z - state.pos.z));
+        if (wpDist < 12) {
+          showToast(`🏁 已抵達 GPS 導航目的地：${state.mapWaypoint.label}！`);
+          clearMapWaypoint();
+        }
+      }
+
+      const m = CHAPTER_MISSIONS[state.chapter - 1];
+      if (m && !state.freeRoamUnlocked) {
+        const md = Math.round(Math.hypot(m.target.x - state.pos.x, m.target.z - state.pos.z));
+        document.getElementById('mission-dist').textContent = `距離目標 ${md}m`;
+      }
+
+      if (state.charSwitchAnim) {
+        const anim = state.charSwitchAnim;
+        anim.t += dt;
+        const p = Math.min(1, anim.t / anim.duration);
+        let camPos = new THREE.Vector3();
+        let lookPos = new THREE.Vector3();
+
+        if (p < 0.38) {
+          const k = p / 0.38;
+          const ease = k * k * (3 - 2 * k);
+          camPos.lerpVectors(anim.startCam, anim.skyFrom, ease);
+          lookPos.copy(anim.fromPos);
+        } else if (p < 0.66) {
+          if (!anim.swapped) {
+            anim.swapped = true;
+            state.hero = anim.targetHero;
+            luciaRig.visible = state.hero === 'lucia';
+            jasonRig.visible = state.hero === 'jason';
+            state.pos.copy(anim.toPos);
+            state.yaw = anim.toYaw;
+            heroGroup.position.copy(state.pos);
+            heroGroup.rotation.y = state.yaw;
+            document.getElementById('char-badge').textContent = state.hero.toUpperCase();
+            sfx.playImpact(false);
+          }
+          const k = (p - 0.38) / 0.28;
+          const ease = k * k * (3 - 2 * k);
+          camPos.lerpVectors(anim.skyFrom, anim.skyTo, ease);
+          lookPos.lerpVectors(anim.fromPos, anim.toPos, ease);
+        } else {
+          const k = (p - 0.66) / 0.34;
+          const ease = 1 - Math.pow(1 - k, 3);
+          const endCam = new THREE.Vector3(
+            anim.toPos.x + Math.sin(state.camYaw) * Math.cos(state.camPitch) * state.camDist,
+            anim.toPos.y + 1.48 + Math.sin(state.camPitch) * state.camDist,
+            anim.toPos.z + Math.cos(state.camYaw) * Math.cos(state.camPitch) * state.camDist
+          );
+          camPos.lerpVectors(anim.skyTo, endCam, ease);
+          lookPos.set(anim.toPos.x, anim.toPos.y + 1.48, anim.toPos.z);
+        }
+
+        camera.position.copy(camPos);
+        camera.lookAt(lookPos);
+
+        if (p >= 1) {
+          state.charSwitchAnim = null;
+          sfx.playChime(true);
+          showToast(`🔄 已切換至：${state.hero === 'lucia' ? 'Lucia Caminos (露西亞)' : 'Jason Duval (傑森)'}`);
+        }
+        sfx.update(dt, speedKmh, Boolean(state.inVehicle), state.wanted);
+        renderRadar();
+        return;
+      }
+
+      const focusX = state.pos.x;
+      const focusY = state.pos.y + (state.inVehicle ? (state.inVehicle.isAircraft ? 2.2 : 1.55) : 1.48);
+      const focusZ = state.pos.z;
+
+      if (!state.started) {
+        const t = performance.now() * 0.00018;
+        camera.position.set(Math.cos(t) * 65, 28, Math.sin(t) * 65);
+        camera.lookAt(0, 10, 0);
+      } else if (state.inCutscene) {
+        const t = performance.now() * 0.0005;
+        camera.position.set(focusX + Math.cos(t) * 4.2, focusY + 0.6, focusZ + Math.sin(t) * 4.2);
+        camera.lookAt(focusX, focusY, focusZ);
+      } else {
+        const targetDist = state.inVehicle ? (state.inVehicle.isAircraft ? 14.5 : 7.8) : state.camDist;
+        let actualDist = targetDist;
+        const camDirX = Math.sin(state.camYaw) * Math.cos(state.camPitch);
+        const camDirY = Math.sin(state.camPitch);
+        const camDirZ = Math.cos(state.camYaw) * Math.cos(state.camPitch);
+
+        if (state.inVehicle && !state.isDraggingCam && Math.abs(state.inVehicle.speed) > 1.5) {
+          const desiredBehindYaw = state.inVehicle.yaw + Math.PI;
+          let yawDiff = desiredBehindYaw - state.camYaw;
+          while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+          while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+          state.camYaw += yawDiff * Math.min(1, dt * 3.2);
+        }
+
+        const camAlt = state.inVehicle && state.inVehicle.isAircraft ? state.inVehicle.altitude : 0;
+        for (let stepD = 1.0; stepD <= targetDist; stepD += 0.5) {
+          if (checkBuildingCollision(focusX + camDirX * stepD, focusZ + camDirZ * stepD, camAlt)) {
+            actualDist = Math.max(1.4, stepD - 0.55);
+            break;
+          }
+        }
+
+        const desiredCam = new THREE.Vector3(focusX + camDirX * actualDist, focusY + camDirY * actualDist, focusZ + camDirZ * actualDist);
+        camera.position.lerp(desiredCam, Math.min(1, dt * 14));
+        camera.lookAt(focusX, focusY, focusZ);
+      }
+
+      skyDome.position.copy(camera.position);
+      sunLight.position.set(state.pos.x + 140, 210, state.pos.z + 110);
+      sunLight.target.position.copy(state.pos);
+      sunLight.target.updateMatrixWorld();
+
+      if (rainSystem.visible) {
+        rainSystem.position.set(state.pos.x, 0, state.pos.z);
+        const posArr = rainGeo.attributes.position.array;
+        for (let i = 1; i < posArr.length; i += 3) {
+          posArr[i] -= 48 * dt;
+          if (posArr[i] < 0) posArr[i] = 55;
+        }
+        rainGeo.attributes.position.needsUpdate = true;
+      }
+
+      sfx.update(dt, speedKmh, Boolean(state.inVehicle), state.wanted);
+      renderRadar();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      updateSimulation(dt);
+      renderer.render(scene, camera);
+    }
+
+    // --------------------------------------------------------------------------
+    // 15. UI HELPERS & EVENT LISTENERS
+    // --------------------------------------------------------------------------
+    function getDistrictName(x, z) {
+      if (x > -660 && x < -240 && z > -920 && z < -360) return '雷歐尼達國際機場 LIA AIRPORT';
+      if (x > 300) return '海濱霓虹大道 OCEAN DRIVE';
+      if (x < -800) return '夕陽豪宅山莊 SUNSET HILLS';
+      if (z < -800) return '罪惡貨櫃港區 VICE PORT DOCKS';
+      if (z > 800) return '小哈瓦那老街 LITTLE HAVANA';
+      return '雷歐尼達金融中心 DOWNTOWN';
+    }
+
+    function updateCash(delta) {
+      state.cash = Math.max(0, state.cash + delta);
+      const fmt = state.cash.toLocaleString();
+      document.getElementById('hud-cash').textContent = fmt;
+      const mc = document.getElementById('modal-cash');
+      if (mc) mc.textContent = fmt;
+    }
+
+    function updateVitalsUI() {
+      document.getElementById('bar-hp').style.width = `${Math.max(0, Math.min(100, state.hp))}%`;
+      document.getElementById('bar-armor').style.width = `${Math.max(0, Math.min(100, state.armor))}%`;
+    }
+
+    function updateWeaponUI() {
+      const w = WEAPONS[state.weaponIdx];
+      document.getElementById('hud-weapon-icon').textContent = w.icon;
+      document.getElementById('hud-weapon-name').textContent = w.name;
+    }
+
+    function showToast(text) {
+      const feed = document.getElementById('toast-feed');
+      const div = document.createElement('div');
+      div.className = 'glass-vice px-4 py-1.5 rounded-full text-xs font-extrabold text-white border border-pink-400/40 shadow-lg transition-opacity duration-300';
+      div.textContent = text;
+      feed.appendChild(div);
+      setTimeout(() => { div.style.opacity = '0'; setTimeout(() => div.remove(), 320); }, 3200);
+    }
+
+    function cycleEnvironmentTheme() {
+      const order = ['sunset', 'night', 'noon', 'rain'];
+      const next = order[(order.indexOf(state.env) + 1) % order.length];
+      state.env = next;
+      const t = ENV_THEMES[next];
+      skyUniforms.topColor.value.setHex(t.skyTop);
+      skyUniforms.midColor.value.setHex(t.skyMid);
+      skyUniforms.bottomColor.value.setHex(t.skyHorizon);
+      scene.fog.color.setHex(t.fog);
+      sunLight.color.setHex(t.sun);
+      sunLight.intensity = t.sunInt;
+      hemiLight.color.setHex(t.hemiSky);
+      hemiLight.groundColor.setHex(t.hemiGround);
+      rainSystem.visible = t.isRain;
+      document.getElementById('time-label').textContent = t.label;
+      document.getElementById('hud-clock').textContent = t.clock;
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.id === 'cheat-input') {
+        if (e.key === 'Enter') applyCheatCode(document.getElementById('cheat-input').value);
+        if (e.key === 'Escape') setPaused(false);
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        setPaused(!state.paused);
+        return;
+      }
+
+      const k = e.key.toLowerCase();
+      const code = e.code;
+      if (k === 'w' || code === 'KeyW' || e.key === 'ArrowUp') state.keys.up = true;
+      if (k === 's' || code === 'KeyS' || e.key === 'ArrowDown') state.keys.down = true;
+      if (k === 'a' || code === 'KeyA' || e.key === 'ArrowLeft') state.keys.left = true;
+      if (k === 'd' || code === 'KeyD' || e.key === 'ArrowRight') state.keys.right = true;
+      if (k === 'q' || code === 'KeyQ') state.keys.pitchUp = true;
+      if (e.key === 'Shift') state.keys.shift = true;
+      if (e.key === ' ' || code === 'Space') {
+        state.keys.space = true;
+        if (state.inVehicle && state.inVehicle.isAircraft) state.keys.pitchUp = true;
+        if (state.inCutscene) endCutscene();
+      }
+      if (k === 'e' || code === 'KeyE') {
+        if (state.inVehicle && state.inVehicle.isAircraft) state.keys.pitchDown = true;
+        else triggerContextAction();
+      }
+      if (k === 'f' || code === 'KeyF') toggleVehicle();
+      if (k === 'r' || code === 'KeyR') switchCarRadioSong();
+      if (k === 't' || code === 'KeyT') cycleEnvironmentTheme();
+      if (k === 'm' || code === 'KeyM') {
+        const wm = document.getElementById('worldmap-overlay');
+        wm.classList.toggle('hidden');
+        if (!wm.classList.contains('hidden')) renderFullWorldMap();
+      }
+      if (k === 'c' || code === 'KeyC') {
+        swapCharacter();
+      }
+      if (['1','2','3','4'].includes(k)) {
+        const idx = Number(k) - 1;
+        if (WEAPONS[idx] && WEAPONS[idx].owned) { state.weaponIdx = idx; updateWeaponUI(); }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      const code = e.code;
+      if (k === 'w' || code === 'KeyW' || e.key === 'ArrowUp') state.keys.up = false;
+      if (k === 's' || code === 'KeyS' || e.key === 'ArrowDown') state.keys.down = false;
+      if (k === 'a' || code === 'KeyA' || e.key === 'ArrowLeft') state.keys.left = false;
+      if (k === 'd' || code === 'KeyD' || e.key === 'ArrowRight') state.keys.right = false;
+      if (k === 'q' || code === 'KeyQ') state.keys.pitchUp = false;
+      if (k === 'e' || code === 'KeyE') state.keys.pitchDown = false;
+      if (e.key === 'Shift') state.keys.shift = false;
+      if (e.key === ' ' || code === 'Space') {
+        state.keys.space = false;
+        state.keys.pitchUp = false;
+      }
+    });
+
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('mousedown', (e) => {
+      if (!state.started || state.inCutscene || state.paused) return;
+      if (e.button === 2) {
+        state.isDraggingCam = true;
+        state.lastMouseX = e.clientX;
+        state.lastMouseY = e.clientY;
+      } else if (e.button === 0) {
+        if (!state.inVehicle) fireWeapon();
+      }
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!state.isDraggingCam) return;
+      const dx = e.clientX - state.lastMouseX;
+      const dy = e.clientY - state.lastMouseY;
+      state.lastMouseX = e.clientX;
+      state.lastMouseY = e.clientY;
+      state.camYaw -= dx * 0.006;
+      state.camPitch = Math.max(0.06, Math.min(0.88, state.camPitch + dy * 0.0048));
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 2) state.isDraggingCam = false;
+    });
+
+    document.querySelectorAll('.t-btn').forEach((btn) => {
+      const k = btn.dataset.tkey;
+      btn.addEventListener('touchstart', (e) => { e.preventDefault(); state.keys[k] = true; });
+      btn.addEventListener('touchend', (e) => { e.preventDefault(); state.keys[k] = false; });
+    });
+    document.getElementById('t-shoot').addEventListener('click', fireWeapon);
+    document.getElementById('t-car').addEventListener('click', toggleVehicle);
+    document.getElementById('t-interact').addEventListener('click', triggerContextAction);
+
+    document.getElementById('btn-pause-menu').addEventListener('click', () => setPaused(true));
+    document.getElementById('btn-resume-game').addEventListener('click', () => setPaused(false));
+    document.getElementById('btn-apply-cheat').addEventListener('click', () => {
+      applyCheatCode(document.getElementById('cheat-input').value);
+    });
+
+    document.getElementById('btn-audio').addEventListener('click', () => {
+      const on = sfx.toggleMute();
+      document.getElementById('audio-icon').textContent = on ? '🔊' : '🔇';
+    });
+    document.getElementById('btn-radio-switch').addEventListener('click', switchCarRadioSong);
+
+    const localInput = document.getElementById('local-music-input');
+    document.getElementById('btn-upload-song').addEventListener('click', () => localInput.click());
+    localInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const slot = state.radioTrack === 1 ? 'radioSong1' : 'radioSong2';
+      sfx.setCustomTrackUrl(slot, url);
+      showToast(`🎵 已載入「${file.name}」至電台曲目 ${state.radioTrack}！`);
+    });
+
+    document.getElementById('btn-time').addEventListener('click', cycleEnvironmentTheme);
+    document.getElementById('btn-worldmap').addEventListener('click', () => {
+      const wm = document.getElementById('worldmap-overlay');
+      wm.classList.toggle('hidden');
+      if (!wm.classList.contains('hidden')) renderFullWorldMap();
+    });
+    document.getElementById('btn-close-worldmap').addEventListener('click', () => document.getElementById('worldmap-overlay').classList.add('hidden'));
+    document.getElementById('btn-swap-char').addEventListener('click', swapCharacter);
+
+    document.getElementById('btn-open-postcredits').addEventListener('click', () => {
+      state.inCredits = false;
+      document.getElementById('credits-overlay').classList.add('hidden');
+      document.getElementById('postcredits-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-choice-freeroam').addEventListener('click', () => {
+      document.getElementById('postcredits-modal').classList.add('hidden');
+      state.freeRoamUnlocked = true;
+      updateCash(10000000);
+      WEAPONS.forEach((w) => { w.owned = true; });
+      state.weaponIdx = 3;
+      updateWeaponUI();
+      document.getElementById('freeroam-badge').classList.remove('hidden');
+      document.getElementById('mission-chapter').textContent = 'FREEROAM • 自由模式已解鎖';
+      document.getElementById('mission-objective').textContent = '自由探索 5200m 雷歐尼達全城、機場與 10 大互動建築！';
+      document.getElementById('mission-dist').textContent = '自由探索';
+      sfx.playChime(true);
+      showToast('👑 自由模式已開啟！獲得 $10,000,000 傳奇基金與全武器！');
+    });
+
+    document.getElementById('btn-choice-replay').addEventListener('click', () => {
+      document.getElementById('postcredits-modal').classList.add('hidden');
+      state.freeRoamUnlocked = false;
+      state.casinoWonOnce = false;
+      state.bankHeistStep = 0;
+      state.bankHeistProgress = 0;
+      document.getElementById('freeroam-badge').classList.add('hidden');
+      state.pos.set(-4.2, Y_SIDEWALK, 34);
+      advanceStory(1);
+    });
+
+    document.getElementById('btn-close-modal').addEventListener('click', () => document.getElementById('modal-overlay').classList.add('hidden'));
+    document.getElementById('btn-context-action').addEventListener('click', triggerContextAction);
+    document.getElementById('btn-cine-next').addEventListener('click', () => { cutsceneLineIdx++; renderCutsceneLine(); });
+    document.getElementById('btn-skip-cutscene').addEventListener('click', endCutscene);
+
+    let currentContextFn = null;
+    function triggerContextAction() {
+      if (currentContextFn) currentContextFn();
+    }
+
+    function runBootSequence() {
+      initWorldMapUI();
+      let pct = 0;
+      const bar = document.getElementById('load-bar');
+      const pctEl = document.getElementById('load-pct');
+      const timer = setInterval(() => {
+        pct += Math.floor(Math.random() * 18) + 12;
+        if (pct >= 100) {
+          pct = 100;
+          clearInterval(timer);
+          bar.style.width = '100%';
+          pctEl.textContent = '100%';
+          setTimeout(() => {
+            document.getElementById('load-box').classList.add('hidden');
+            document.getElementById('btn-enter-game').classList.remove('hidden');
+          }, 260);
+        } else {
+          bar.style.width = `${pct}%`;
+          pctEl.textContent = `${pct}%`;
+        }
+      }, 90);
+    }
+
+    document.getElementById('btn-enter-game').addEventListener('click', () => {
+      sfx.init();
+      state.started = true;
+      const ls = document.getElementById('loading-screen');
+      ls.style.opacity = '0';
+      setTimeout(() => ls.classList.add('hidden'), 650);
+      document.getElementById('top-bar').classList.remove('hidden');
+      document.getElementById('hud-layer').classList.remove('hidden');
+      document.getElementById('crosshair').classList.remove('hidden');
+      showAndAutoFadeHint();
+      playCutscene(1, false);
+    });
+
+    window.onload = function () {
+      runBootSequence();
+      animate();
+    };
+  </script>
+</body>
+</html>
